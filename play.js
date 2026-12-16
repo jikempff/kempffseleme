@@ -21,7 +21,7 @@ function initPlay() {
   });
   window.addEventListener('resize', resize);
 
-  toys = [createBrickWall, createSunCity, createWaveGrid, createRelaxMesh, createLSystem, createSwarm, createStack, createIsovist, createVoronoi, createLife];
+  toys = [createBrickWall, createSunCity, createWaveGrid, createRelaxMesh, createLSystem, createSwarm, createStack, createIsovist, createVoronoi, createLife, createSection];
   startToy(0);
 }
 
@@ -47,7 +47,7 @@ function setCamFrustum(cam, baseFrustum, aspect, mode) {
   cam.bottom = -f;
 }
 
-var toyNames = ['bricks', 'shadows', 'wave', 'mesh', 'l-system', 'swarm', 'stack', 'isovist', 'voronoi', 'life'];
+var toyNames = ['bricks', 'shadows', 'wave', 'mesh', 'l-system', 'swarm', 'stack', 'isovist', 'voronoi', 'life', 'section'];
 var toyInstructions = [
   'move cursor to rotate bricks',
   'x-axis: sun azimuth · y-axis: solar altitude',
@@ -58,7 +58,8 @@ var toyInstructions = [
   'click or press space to place the slab',
   'move to look around · click for a new plan',
   'click to add a cell · cells relax toward balance',
-  'drag to draw · double-click to reset'
+  'drag to draw · double-click to reset',
+  'move to set the sun and the cut · click to explode'
 ];
 
 function startToy(index) {
@@ -106,12 +107,9 @@ function createBrickWall() {
   var bw = 18, bh = 9, bd = 9, gap = 2;
   var cols = 60, rows = 60;
   var lineMat = new THREE.LineBasicMaterial({ color: '#000000' });
-  var fillMat = new THREE.MeshBasicMaterial({
-    color: '#ffffff',
-    polygonOffset: true,
-    polygonOffsetFactor: 1,
-    polygonOffsetUnits: 1
-  });
+  var fillMat = drawKit.ink({});
+  var sun = drawKit.light(scene, 0, true);
+  drawKit.placeSun(sun, 1.15, 0.75, 500);
 
   for (var row = 0; row < rows; row++) {
     var offset = (row % 2) * (bw + gap) / 2;
@@ -166,7 +164,7 @@ function createBrickWall() {
   }
   animate();
 
-  createBrickWall.cleanup = function() { scene.clear(); bricks.length = 0; };
+  createBrickWall.cleanup = function() { drawKit.reset(); scene.clear(); bricks.length = 0; };
 }
 
 function convexHull(points) {
@@ -443,12 +441,9 @@ function createWaveGrid() {
   var cubeSize = spacing * 0.75;
 
   var lineMat = new THREE.LineBasicMaterial({ color: '#000000' });
-  var fillMat = new THREE.MeshBasicMaterial({
-    color: '#ffffff',
-    polygonOffset: true,
-    polygonOffsetFactor: 1,
-    polygonOffsetUnits: 1
-  });
+  var fillMat = drawKit.ink({});
+  var sun = drawKit.light(scene, 0, true);
+  drawKit.placeSun(sun, 1.15, 0.8, 600);
 
   for (var gx = 0; gx < gridN; gx++) {
     for (var gz = 0; gz < gridN; gz++) {
@@ -499,7 +494,7 @@ function createWaveGrid() {
   }
   animate();
 
-  createWaveGrid.cleanup = function() { scene.clear(); columns.length = 0; };
+  createWaveGrid.cleanup = function() { drawKit.reset(); scene.clear(); columns.length = 0; };
 }
 
 // === TOY 4: DYNAMIC RELAXATION MESH (isometric, matched domain with wave) ===
@@ -917,9 +912,8 @@ function createStack() {
   var cam = new THREE.OrthographicCamera(-frustum * w / h, frustum * w / h, frustum, -frustum, 1, 6000);
 
   var lineMat = new THREE.LineBasicMaterial({ color: '#000000' });
-  var fillMat = new THREE.MeshBasicMaterial({
-    color: '#ffffff', polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1
-  });
+  var fillMat = drawKit.ink({});
+  var sun = drawKit.light(scene, 240);
 
   var H = 12, SIZE = 110, RANGE = 160, GRAVITY = 520;
   var blocks, moving, falling, current, t, over, camY, perfect, best, score;
@@ -928,6 +922,7 @@ function createStack() {
 
   function makeMesh(b) {
     var g = boxWithEdges(b.w, b.h, b.d, fillMat, lineMat);
+    drawKit.shade(g);
     g.position.set(b.x, b.y, b.z);
     world.add(g);
     b.mesh = g;
@@ -1110,6 +1105,7 @@ function createStack() {
     camY += (targetY - camY) * 0.06;
     cam.position.set(500, 500 + camY, 500);
     cam.lookAt(0, camY, 0);
+    drawKit.placeSun(sun, 1.15, 0.85, 600, camY - 60);
 
     var w2 = canvas.clientWidth, h2 = canvas.clientHeight;
     setCamFrustum(cam, frustum, w2 / h2, 'fill');
@@ -1123,6 +1119,7 @@ function createStack() {
     canvas.removeEventListener('pointerdown', onPointer);
     window.removeEventListener('keydown', onKey);
     disposeGroup(world);
+    drawKit.reset();
     scene.clear();
   };
 }
@@ -1484,12 +1481,16 @@ function createLife() {
   var alive = new Uint8Array(N * N), age = new Uint16Array(N * N), hgt = new Float32Array(N * N);
   var generation = 0, stale = 0, prevKey = '', prevKey2 = '';
 
-  var fillMat = new THREE.MeshBasicMaterial({
-    color: '#ffffff', polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1
-  });
+  var fillMat = drawKit.ink({});
+  var sun = drawKit.light(scene, N * C * 0.75);
+  drawKit.placeSun(sun, 1.15, 0.78, 700);
+  var board = new THREE.Mesh(new THREE.PlaneGeometry(N * C, N * C), drawKit.ink({}));
+  board.rotation.x = -Math.PI / 2; board.position.y = -0.05; board.receiveShadow = true;
+  scene.add(board);
   var unit = new THREE.BoxGeometry(1, 1, 1);
   var fills = new THREE.InstancedMesh(unit, fillMat, N * N);
   fills.frustumCulled = false;
+  fills.castShadow = true; fills.receiveShadow = true;
   scene.add(fills);
   var tmpl = new THREE.EdgesGeometry(unit).attributes.position.array;
   var edgePos = new Float32Array(N * N * tmpl.length);
@@ -1640,7 +1641,278 @@ function createLife() {
 
   createLife.cleanup = function() {
     pointer.dispose();
-    unit.dispose(); edgeGeo.dispose(); siteGeo.dispose(); fills.dispose();
+    unit.dispose(); edgeGeo.dispose(); siteGeo.dispose(); fills.dispose(); board.geometry.dispose();
+    drawKit.reset();
+    scene.clear();
+  };
+}
+
+// === DRAWING KIT: light rendered as pen hatching, sun shadows, black poché at cuts ===
+// Hatching is computed in screen space from the lit brightness of each pixel:
+// lit faces stay white, mid tones get one diagonal hatch, dark tones get cross-hatching.
+var drawKit = {
+  pixelRatio: { value: 1 },
+  lowPower: function() {
+    return window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+  },
+  ink: function(opts) {
+    opts = opts || {};
+    var m = new THREE.MeshLambertMaterial({
+      color: '#ffffff',
+      clippingPlanes: opts.clip || null,
+      polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1
+    });
+    var floor = opts.floor || 0, spacing = opts.spacing || 6;
+    m.onBeforeCompile = function(sh) {
+      sh.uniforms.uFloor = { value: floor };
+      sh.uniforms.uSpacing = { value: spacing };
+      sh.uniforms.uPR = drawKit.pixelRatio;
+      sh.fragmentShader = sh.fragmentShader
+        .replace('void main() {', 'uniform float uFloor; uniform float uSpacing; uniform float uPR;\nvoid main() {')
+        .replace('#include <dithering_fragment>', [
+          '#include <dithering_fragment>',
+          '{',
+          '  float lum = pow(clamp(dot(gl_FragColor.rgb, vec3(0.299, 0.587, 0.114)), 0.0, 1.0), 2.2);',
+          '  float dark = clamp(max(1.0 - lum, uFloor), 0.0, 1.0);',
+          '  vec2 p = gl_FragCoord.xy / uPR;',
+          '  float a = abs(fract((p.x + p.y) / uSpacing) - 0.5) * 2.0;',
+          '  float b = abs(fract((p.x - p.y) / uSpacing) - 0.5) * 2.0;',
+          '  float wa = clamp((dark - 0.25) * 0.45, 0.0, 0.2);',
+          '  float wb = clamp((dark - 0.78) * 0.9, 0.0, 0.18);',
+          '  float inkA = wa > 0.0 ? 1.0 - smoothstep(wa, wa + 0.2, a) : 0.0;',
+          '  float inkB = wb > 0.0 ? 1.0 - smoothstep(wb, wb + 0.2, b) : 0.0;',
+          '  gl_FragColor.rgb = vec3(1.0 - max(inkA, inkB));',
+          '}'
+        ].join('\n'));
+    };
+    m.customProgramCacheKey = function() { return 'ink-hatch'; };
+    return m;
+  },
+  // Back faces drawn solid black: wherever a clipping plane opens a closed solid, the cut reads as poché
+  poche: function(clip) {
+    return new THREE.MeshBasicMaterial({
+      color: '#000000', side: THREE.BackSide, clippingPlanes: clip || null,
+      polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2
+    });
+  },
+  edges: function(clip) {
+    return new THREE.LineBasicMaterial({ color: '#000000', clippingPlanes: clip || null });
+  },
+  // Soft sky light plus a shadow-casting sun; returns the sun so toys can move it
+  light: function(scene, extent, noShadow) {
+    drawKit.pixelRatio.value = renderer.getPixelRatio();
+    scene.add(new THREE.HemisphereLight('#ffffff', '#8a8a8a', 0.95));
+    var sun = new THREE.DirectionalLight('#ffffff', 2.8);
+    var shadows = !noShadow && !drawKit.lowPower();
+    renderer.shadowMap.enabled = shadows;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
+    if (shadows) {
+      sun.castShadow = true;
+      sun.shadow.mapSize.set(2048, 2048);
+      var c = sun.shadow.camera;
+      c.left = -extent; c.right = extent; c.top = extent; c.bottom = -extent; c.near = 1; c.far = extent * 8;
+      sun.shadow.bias = -0.0006;
+      sun.shadow.normalBias = 0.4;
+    }
+    scene.add(sun, sun.target);
+    return sun;
+  },
+  placeSun: function(sun, azimuth, altitude, dist, cy) {
+    cy = cy || 0;
+    sun.position.set(Math.cos(azimuth) * Math.cos(altitude) * dist, cy + Math.sin(altitude) * dist, Math.sin(azimuth) * Math.cos(altitude) * dist);
+    sun.target.position.set(0, cy, 0);
+  },
+  // Turn a toy's flat white boxes into drawn ones: hatched shade and cast shadows
+  shade: function(obj) {
+    obj.traverse(function(o) { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  },
+  reset: function() {
+    renderer.shadowMap.enabled = false;
+    renderer.localClippingEnabled = false;
+  }
+};
+
+// A drawn box: hatched faces, ink edges, poché inside
+function drawnBox(w, h, d, mats) {
+  var geo = new THREE.BoxGeometry(w, h, d);
+  var g = new THREE.Group();
+  var face = new THREE.Mesh(geo, mats.ink);
+  face.castShadow = true; face.receiveShadow = true;
+  g.add(face);
+  if (mats.poche) g.add(new THREE.Mesh(geo, mats.poche));
+  g.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo), mats.edges));
+  return g;
+}
+
+// === TOY 11: SECTION (a small building drawn like an anatomy plate: sun, plan cut, exploded floors) ===
+function createSection() {
+  var scene = new THREE.Scene();
+  scene.background = new THREE.Color('#ffffff');
+  var cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 5000);
+  cam.position.set(420, 380, 520);
+  cam.lookAt(0, 30, 0);
+
+  renderer.localClippingEnabled = true;
+  var cutPlane = new THREE.Plane(new THREE.Vector3(0, -1, 0), 1000);
+  var clip = [cutPlane];
+  var mats = { ink: drawKit.ink({ clip: clip }), poche: drawKit.poche(clip), edges: drawKit.edges(clip) };
+  var groundMats = { ink: drawKit.ink({}), edges: drawKit.edges(null) };
+
+  var BAY = 16, FLOOR_H = 13, SLAB = 1.4, COLS = 5, ROWS = 4, FLOORS = 3;
+  var W = COLS * BAY, D = ROWS * BAY, TOP = FLOORS * FLOOR_H + SLAB;
+  var sun = drawKit.light(scene, 150);
+
+  // Ground: a hatched plinth that receives the building's shadow, with a site circle
+  var ground = new THREE.Mesh(new THREE.PlaneGeometry(1400, 1400), groundMats.ink);
+  ground.rotation.x = -Math.PI / 2; ground.position.y = -0.01; ground.receiveShadow = true;
+  scene.add(ground);
+  var circle = [];
+  for (var k = 0; k < 96; k++) {
+    var a0 = k / 96 * Math.PI * 2, a1 = (k + 1) / 96 * Math.PI * 2, R = Math.hypot(W, D) * 0.62;
+    circle.push(Math.cos(a0) * R, 0.05, Math.sin(a0) * R, Math.cos(a1) * R, 0.05, Math.sin(a1) * R);
+  }
+  var circleGeo = new THREE.BufferGeometry();
+  circleGeo.setAttribute('position', new THREE.Float32BufferAttribute(circle, 3));
+  scene.add(new THREE.LineSegments(circleGeo, groundMats.edges));
+
+  var floors = [];
+  function addTo(group, w, h, d, x, y, z) {
+    var b = drawnBox(w, h, d, mats);
+    b.position.set(x, y, z);
+    group.add(b);
+  }
+
+  function build() {
+    floors.forEach(function(f) { disposeGroup(f.group); scene.remove(f.group); });
+    floors = [];
+    var x0 = -W / 2, z0 = -D / 2;
+    // A courtyard: two interior bays left open through every floor
+    var cx = 1 + Math.floor(Math.random() * (COLS - 3)), cz = 1 + Math.floor(Math.random() * (ROWS - 2));
+    var coreX = cx === 1 ? COLS - 2 : 0, coreZ = 0;
+    for (var f = 0; f <= FLOORS; f++) {
+      var group = new THREE.Group();
+      var y = f * FLOOR_H;
+      var roof = f === FLOORS;
+      // Slab, built bay by bay so the courtyard stays open
+      for (var i = 0; i < COLS; i++) for (var j = 0; j < ROWS; j++) {
+        var court = i >= cx && i < cx + 2 && j === cz;
+        if (court && f > 0) continue;
+        addTo(group, BAY, SLAB, BAY, x0 + (i + 0.5) * BAY, y + SLAB / 2, z0 + (j + 0.5) * BAY);
+      }
+      if (!roof) {
+        // Columns on the grid
+        for (var gi = 0; gi <= COLS; gi++) for (var gj = 0; gj <= ROWS; gj++) {
+          addTo(group, 1.6, FLOOR_H - SLAB, 1.6, x0 + gi * BAY, y + SLAB + (FLOOR_H - SLAB) / 2, z0 + gj * BAY);
+        }
+        // Facade: solid wall panels with a window band, alternating by floor
+        var hW = FLOOR_H - SLAB, sill = hW * 0.32, head = hW * 0.82;
+        for (var s = 0; s < COLS; s++) {
+          [z0, z0 + D].forEach(function(zz, side) {
+            var solid = (s + f + side) % 3 === 0;
+            var cxw = x0 + (s + 0.5) * BAY;
+            if (solid) addTo(group, BAY - 1.6, hW, 1, cxw, y + SLAB + hW / 2, zz);
+            else {
+              addTo(group, BAY - 1.6, sill, 1, cxw, y + SLAB + sill / 2, zz);
+              addTo(group, BAY - 1.6, hW - head, 1, cxw, y + SLAB + head + (hW - head) / 2, zz);
+            }
+          });
+        }
+        for (var r = 0; r < ROWS; r++) {
+          [x0, x0 + W].forEach(function(xx, side) {
+            var czw = z0 + (r + 0.5) * BAY;
+            var solid = (r + f + side) % 2 === 0;
+            addTo(group, 1, solid ? hW : sill, BAY - 1.6, xx, y + SLAB + (solid ? hW : sill) / 2, czw);
+          });
+        }
+        // Stair core: a closed box of walls
+        var kx = x0 + (coreX + 0.5) * BAY, kz = z0 + (coreZ + 0.5) * BAY, ks = BAY * 0.7;
+        addTo(group, ks, hW, 1, kx, y + SLAB + hW / 2, kz - ks / 2);
+        addTo(group, ks, hW, 1, kx, y + SLAB + hW / 2, kz + ks / 2);
+        addTo(group, 1, hW, ks, kx - ks / 2, y + SLAB + hW / 2, kz);
+      } else {
+        // Parapet and a rooflight over the stair
+        addTo(group, W, 2.4, 1, 0, y + SLAB + 1.2, z0);
+        addTo(group, W, 2.4, 1, 0, y + SLAB + 1.2, z0 + D);
+        addTo(group, 1, 2.4, D, x0, y + SLAB + 1.2, 0);
+        addTo(group, 1, 2.4, D, x0 + W, y + SLAB + 1.2, 0);
+        addTo(group, BAY * 0.7, 5, BAY * 0.7, x0 + (coreX + 0.5) * BAY, y + SLAB + 2.5, z0 + (coreZ + 0.5) * BAY);
+      }
+      scene.add(group);
+      floors.push({ group: group, base: 0, offset: 0 });
+    }
+  }
+  build();
+
+  var exploded = false;
+  var onClick = function() { exploded = !exploded; };
+  var onDbl = function() { build(); };
+  canvas.addEventListener('click', onClick);
+  canvas.addEventListener('dblclick', onDbl);
+  var pointer = trackPointer();
+
+  // Fit the building to the viewport, easing the zoom when the floors explode
+  var view = null;
+  function fit(spread) {
+    var w2 = canvas.clientWidth, h2 = canvas.clientHeight, a = w2 / h2;
+    cam.updateMatrixWorld();
+    var inv = cam.matrixWorldInverse, minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    var R = Math.hypot(W, D) * 0.62;
+    [-1, 1].forEach(function(sx) { [-1, 1].forEach(function(sz) { [0, TOP + spread].forEach(function(yy) {
+      var p = new THREE.Vector3(sx * W / 2, yy, sz * D / 2).applyMatrix4(inv);
+      minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x); minY = Math.min(minY, p.y); maxY = Math.max(maxY, p.y);
+    }); }); });
+    var low = new THREE.Vector3(R * 0.7, 0, R * 0.7).applyMatrix4(inv);
+    minY = Math.min(minY, low.y);
+    var wide = w2 > 760;
+    var hw = (maxX - minX) / 2, hh = (maxY - minY) / 2;
+    var f = Math.max(hh / 0.78, hw / (a * (wide ? 0.66 : 0.8)));
+    var cx = (minX + maxX) / 2, cy = (minY + maxY) / 2, shiftX = wide ? f * a * 0.15 : 0;
+    var t = { l: cx - f * a - shiftX, r: cx + f * a - shiftX, t: cy + f * 1.06, b: cy - f * 0.94 };
+    if (!view) view = t;
+    ['l', 'r', 't', 'b'].forEach(function(k) { view[k] += (t[k] - view[k]) * 0.12; });
+    cam.left = view.l; cam.right = view.r; cam.top = view.t; cam.bottom = view.b;
+    cam.updateProjectionMatrix();
+  }
+
+  var lastText = 0, cutY = TOP + 40;
+
+  function animate() {
+    animId = requestAnimationFrame(animate);
+    var px = pointer.moved ? pointer.x : mouse.x, py = pointer.moved ? pointer.y : mouse.y;
+    // x: sun from morning to evening; y: plan cut from above the roof down to the ground
+    var az = -Math.PI * 0.15 + (px + 1) / 2 * Math.PI * 1.3;
+    drawKit.placeSun(sun, az, 0.62, 400);
+    var spread = 0;
+    for (var f = 0; f < floors.length; f++) {
+      floors[f].offset += ((exploded ? f * 18 : 0) - floors[f].offset) * 0.1;
+      floors[f].group.position.y = floors[f].offset;
+      spread = Math.max(spread, floors[f].offset);
+    }
+    var target = py > 0.85 || !(pointer.moved || mouse.x || mouse.y) ? TOP + spread + 40 : ((py + 1) / 2) * (TOP + spread) * 1.05;
+    cutY += (target - cutY) * 0.15;
+    cutPlane.constant = cutY;
+
+    var now = performance.now();
+    if (now - lastText > 200) {
+      lastText = now;
+      var hours = 7 + (px + 1) / 2 * 12;
+      var cutTxt = cutY > TOP + spread ? 'no cut' : 'cut at +' + (cutY / FLOOR_H * 3.2).toFixed(1) + ' m';
+      setInstructions('sun ' + Math.floor(hours) + ':' + String(Math.round((hours % 1) * 60)).padStart(2, '0') + ' · ' + cutTxt + ' · click to explode · double-click for a new building');
+    }
+
+    fit(spread);
+    resize();
+    renderer.render(scene, cam);
+  }
+  animate();
+
+  createSection.cleanup = function() {
+    canvas.removeEventListener('click', onClick);
+    canvas.removeEventListener('dblclick', onDbl);
+    pointer.dispose();
+    floors.forEach(function(f) { disposeGroup(f.group); });
+    circleGeo.dispose();
+    drawKit.reset();
     scene.clear();
   };
 }

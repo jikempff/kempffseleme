@@ -1,10 +1,10 @@
 /* Sohne — the site's typeface, served from /fonts (../../fonts from /mite/css/) */
-@font-face { font-family: 'Sohne'; src: url('../../fonts/Sohne-Leicht.woff2') format('woff2'); font-weight: 300; font-style: normal; font-display: swap; }
-@font-face { font-family: 'Sohne'; src: url('../../fonts/Sohne-LeichtKursiv.woff2') format('woff2'); font-weight: 300; font-style: italic; font-display: swap; }
-@font-face { font-family: 'Sohne'; src: url('../../fonts/Sohne-Buch.woff2') format('woff2'); font-weight: 400; font-style: normal; font-display: swap; }
-@font-face { font-family: 'Sohne'; src: url('../../fonts/Sohne-BuchKursiv.woff2') format('woff2'); font-weight: 400; font-style: italic; font-display: swap; }
-@font-face { font-family: 'Sohne'; src: url('../../fonts/Sohne-Kraftig.woff2') format('woff2'); font-weight: 500; font-style: normal; font-display: swap; }
-@font-face { font-family: 'Sohne'; src: url('../../fonts/Sohne-KraftigKursiv.woff2') format('woff2'); font-weight: 500; font-style: italic; font-display: swap; }
+@font-face { font-family: 'Sohne'; src: url('../../fonts/Sohne-Leicht.woff2?v=2') format('woff2'); font-weight: 300; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Sohne'; src: url('../../fonts/Sohne-LeichtKursiv.woff2?v=2') format('woff2'); font-weight: 300; font-style: italic; font-display: swap; }
+@font-face { font-family: 'Sohne'; src: url('../../fonts/Sohne-Buch.woff2?v=2') format('woff2'); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Sohne'; src: url('../../fonts/Sohne-BuchKursiv.woff2?v=2') format('woff2'); font-weight: 400; font-style: italic; font-display: swap; }
+@font-face { font-family: 'Sohne'; src: url('../../fonts/Sohne-Kraftig.woff2?v=2') format('woff2'); font-weight: 500; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Sohne'; src: url('../../fonts/Sohne-KraftigKursiv.woff2?v=2') format('woff2'); font-weight: 500; font-style: italic; font-display: swap; }
 
 :root {
   --bg: #ffffff; --surface: #fafafa; --surface2: #f1f1f1; --line: #e2e2e2; --ink: #0a0a0a; --muted: #6b6b6b; --faint: #a0a0a0;

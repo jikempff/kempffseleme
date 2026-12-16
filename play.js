@@ -56,9 +56,9 @@ var toyInstructions = [
   'click to grow tree',
   'move cursor to attract swarm',
   'click or press space to place the slab',
-  'move cursor to look around · click for a new plan',
+  'move to look around · click for a new plan',
   'click to add a cell · cells relax toward balance',
-  'move cursor to seed life · click to reset'
+  'drag to draw · double-click to reset'
 ];
 
 function startToy(index) {
@@ -882,109 +882,166 @@ function writeBest(key, v) {
   try { localStorage.setItem(key, String(v)); } catch (e) {}
 }
 
-// === TOY 7: STACK (isometric game — place slabs, overhang is cut away) ===
+// Pointer position in normalized device coords, shared by toys that need touch dragging
+function trackPointer(onMove, onDown) {
+  var state = { x: 0, y: 0, down: false, moved: false };
+  function update(e) {
+    var r = canvas.getBoundingClientRect();
+    state.x = (e.clientX - r.left) / r.width * 2 - 1;
+    state.y = -((e.clientY - r.top) / r.height) * 2 + 1;
+    state.moved = true;
+  }
+  var move = function(e) { update(e); if (onMove) onMove(state, e); };
+  var down = function(e) { state.down = true; update(e); if (onDown) onDown(state, e); };
+  var up = function() { state.down = false; };
+  canvas.addEventListener('pointermove', move);
+  canvas.addEventListener('pointerdown', down);
+  window.addEventListener('pointerup', up);
+  var prevTouch = canvas.style.touchAction;
+  canvas.style.touchAction = 'none';
+  state.dispose = function() {
+    canvas.removeEventListener('pointermove', move);
+    canvas.removeEventListener('pointerdown', down);
+    window.removeEventListener('pointerup', up);
+    canvas.style.touchAction = prevTouch;
+  };
+  return state;
+}
+
+// === TOY 7: STACK (isometric game — slabs fall until they land on anything below) ===
 function createStack() {
   var scene = new THREE.Scene();
   scene.background = new THREE.Color('#ffffff');
   var w = canvas.clientWidth, h = canvas.clientHeight;
   var frustum = 220;
-  var cam = new THREE.OrthographicCamera(-frustum * w / h, frustum * w / h, frustum, -frustum, 1, 4000);
+  var cam = new THREE.OrthographicCamera(-frustum * w / h, frustum * w / h, frustum, -frustum, 1, 6000);
 
   var lineMat = new THREE.LineBasicMaterial({ color: '#000000' });
   var fillMat = new THREE.MeshBasicMaterial({
     color: '#ffffff', polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1
   });
 
-  var H = 12, SIZE = 110, RANGE = 150;
-  var layers, current, falling, level, t, over, camY, perfect, best;
+  var H = 12, SIZE = 110, RANGE = 160, GRAVITY = 520;
+  var blocks, moving, falling, current, t, over, camY, perfect, best, score;
   var world = new THREE.Group();
   scene.add(world);
 
-  function addSlab(x, z, sw, sd, y) {
-    var g = boxWithEdges(sw, H, sd, fillMat, lineMat);
-    g.position.set(x, y, z);
+  function makeMesh(b) {
+    var g = boxWithEdges(b.w, b.h, b.d, fillMat, lineMat);
+    g.position.set(b.x, b.y, b.z);
     world.add(g);
-    return g;
+    b.mesh = g;
+    return b;
+  }
+  function top(b) { return b.y + b.h / 2; }
+  function overlap1(a0, a1, b0, b1) { return Math.min(a1, b1) - Math.max(a0, b0); }
+  function overlaps(a, b) {
+    return overlap1(a.x - a.w / 2, a.x + a.w / 2, b.x - b.w / 2, b.x + b.w / 2) > 0.5 &&
+           overlap1(a.z - a.d / 2, a.z + a.d / 2, b.z - b.d / 2, b.z + b.d / 2) > 0.5;
+  }
+  // Highest settled block under a footprint, or null if it would fall into the void
+  function support(r, below) {
+    var bestB = null;
+    for (var i = 0; i < blocks.length; i++) {
+      var b = blocks[i];
+      if (top(b) > below + 0.01) continue;
+      if (!overlaps(r, b)) continue;
+      if (!bestB || top(b) > top(bestB)) bestB = b;
+    }
+    return bestB;
+  }
+  function maxTop() {
+    var m = top(blocks[0]);
+    for (var i = 1; i < blocks.length; i++) m = Math.max(m, top(blocks[i]));
+    return m;
+  }
+
+  // Drop a rectangle from its current height: it lands on the highest support or falls away
+  function drop(r) {
+    var s = support(r, r.y - r.h / 2);
+    r.vy = 0;
+    if (s) { r.restY = top(s) + r.h / 2; r.toVoid = false; }
+    else { r.restY = -Infinity; r.toVoid = true; r.spin = (Math.random() - 0.5) * 0.05; }
+    falling.push(r);
+    return s;
   }
 
   function reset() {
     disposeGroup(world);
     world.clear();
-    layers = []; falling = []; level = 0; t = 1; over = false; camY = 0; perfect = 0;
+    blocks = []; falling = []; over = false; camY = 0; perfect = 0; score = 0;
     best = readBest('play-stack-best');
-    var base = boxWithEdges(SIZE, H * 8, SIZE, fillMat, lineMat);
-    base.position.set(0, -H * 4.5, 0);
-    world.add(base);
-    layers.push({ x: 0, z: 0, w: SIZE, d: SIZE, mesh: base });
-    spawn();
+    blocks.push(makeMesh({ x: 0, z: 0, w: SIZE, d: SIZE, h: H * 8, y: -H * 4 }));
+    spawn(blocks[0], 0);
     updateText();
   }
 
-  function spawn() {
-    level++;
-    var prev = layers[layers.length - 1];
-    var axis = level % 2 ? 'x' : 'z';
-    var mesh = addSlab(prev.x, prev.z, prev.w, prev.d, level * H - H / 2);
-    current = { x: prev.x, z: prev.z, w: prev.w, d: prev.d, axis: axis, mesh: mesh };
+  function spawn(ref, axisIndex) {
+    var y = maxTop() + H * 1.5;
+    current = makeMesh({ x: ref.x, z: ref.z, w: ref.w, d: ref.d, h: H, y: y });
+    current.axis = axisIndex % 2 ? 'z' : 'x';
+    current.axisIndex = axisIndex;
+    current.ox = ref.x; current.oz = ref.z;
     t = 1;
   }
 
   function updateText() {
-    if (over) setInstructions('height ' + (level - 1) + ' · best ' + best + ' · click to build again');
-    else setInstructions('height ' + (level - 1) + (best ? ' · best ' + best : '') + ' · click or space to place');
+    var bestTxt = best ? ' · best ' + best : '';
+    if (over) setInstructions('height ' + score + bestTxt + ' · click to build again');
+    else setInstructions('height ' + score + bestTxt + ' · click or space to drop the slab');
   }
 
   function place() {
     if (over) { reset(); return; }
-    var prev = layers[layers.length - 1];
-    var ax = current.axis;
-    var size = ax === 'x' ? prev.w : prev.d;
-    var delta = ax === 'x' ? current.x - prev.x : current.z - prev.z;
-    var overlap = size - Math.abs(delta);
+    if (!current) return;
+    var c = current;
+    current = null;
+    var s = support(c, c.y - c.h / 2);
 
-    if (overlap <= 0) {
+    if (!s) {
+      // Missed everything: it falls away and the game ends
+      drop(c);
       over = true;
-      falling.push({ mesh: current.mesh, vy: 0, spin: (Math.random() - 0.5) * 0.06 });
-      var score = level - 1;
       if (score > best) { best = score; writeBest('play-stack-best', best); }
       updateText();
       return;
     }
 
-    if (Math.abs(delta) < 2.5) { delta = 0; overlap = size; perfect++; } else { perfect = 0; }
+    // Snap near-perfect drops onto the support
+    if (Math.abs(c.x - s.x) < 2.5 && Math.abs(c.z - s.z) < 2.5 && Math.abs(c.w - s.w) < 0.5 && Math.abs(c.d - s.d) < 0.5) {
+      c.x = s.x; c.z = s.z; c.mesh.position.x = c.x; c.mesh.position.z = c.z;
+      perfect++;
+    } else {
+      perfect = 0;
+    }
 
-    world.remove(current.mesh);
-    disposeGroup(current.mesh);
-    var y = level * H - H / 2;
-    var nx = current.x, nz = current.z, nw = prev.w, nd = prev.d;
-    if (ax === 'x') { nx = prev.x + delta / 2; nw = overlap; }
-    else { nz = prev.z + delta / 2; nd = overlap; }
-    var placed = addSlab(nx, nz, nw, nd, y);
-    layers.push({ x: nx, z: nz, w: nw, d: nd, mesh: placed });
+    // Split into the part resting on the support and the strips hanging past it
+    var kx0 = Math.max(c.x - c.w / 2, s.x - s.w / 2), kx1 = Math.min(c.x + c.w / 2, s.x + s.w / 2);
+    var kz0 = Math.max(c.z - c.d / 2, s.z - s.d / 2), kz1 = Math.min(c.z + c.d / 2, s.z + s.d / 2);
+    var cx0 = c.x - c.w / 2, cx1 = c.x + c.w / 2, cz0 = c.z - c.d / 2, cz1 = c.z + c.d / 2;
+    world.remove(c.mesh); disposeGroup(c.mesh);
 
-    // Every few perfect drops, grow the slab back a little as a reward
+    var kept = makeMesh({ x: (kx0 + kx1) / 2, z: (kz0 + kz1) / 2, w: kx1 - kx0, d: kz1 - kz0, h: H, y: c.y });
+    var pieces = [];
+    function piece(x0, x1, z0, z1) {
+      if (x1 - x0 > 0.5 && z1 - z0 > 0.5) pieces.push({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, w: x1 - x0, d: z1 - z0, h: H, y: c.y });
+    }
+    piece(cx0, kx0, cz0, cz1);
+    piece(kx1, cx1, cz0, cz1);
+    piece(kx0, kx1, cz0, kz0);
+    piece(kx0, kx1, kz1, cz1);
+
+    drop(kept);
+    for (var i = 0; i < pieces.length; i++) drop(makeMesh(pieces[i]));
+
+    // Reward: every 4 perfect drops the slab grows back a little
     if (perfect > 0 && perfect % 4 === 0) {
-      var top = layers[layers.length - 1];
-      top.w = Math.min(SIZE, top.w + 10); top.d = Math.min(SIZE, top.d + 10);
-      world.remove(placed); disposeGroup(placed);
-      top.mesh = addSlab(top.x, top.z, top.w, top.d, y);
+      kept.w = Math.min(SIZE, kept.w + 10); kept.d = Math.min(SIZE, kept.d + 10);
+      world.remove(kept.mesh); disposeGroup(kept.mesh);
+      makeMesh(kept);
     }
 
-    if (delta !== 0) {
-      var cut = Math.abs(delta), sgn = Math.sign(delta);
-      var cx = ax === 'x' ? nx + sgn * (overlap / 2 + cut / 2) : nx;
-      var cz = ax === 'z' ? nz + sgn * (overlap / 2 + cut / 2) : nz;
-      var chunk = addSlab(cx, cz, ax === 'x' ? cut : nw, ax === 'z' ? cut : nd, y);
-      falling.push({ mesh: chunk, vy: 0, spin: sgn * 0.03 });
-    }
-
-    // Drop old slabs out of the scene to keep it light
-    if (layers.length > 40) {
-      var old = layers.splice(1, 1)[0];
-      world.remove(old.mesh); disposeGroup(old.mesh);
-    }
-
-    spawn();
+    kept.next = c.axisIndex + 1;
     updateText();
   }
 
@@ -1004,35 +1061,58 @@ function createStack() {
     var dt = Math.min(0.05, (now - last) / 1000);
     last = now;
 
-    if (!over) {
-      t += dt * (0.55 + Math.min(level, 40) * 0.025);
+    if (current) {
+      t += dt * (0.55 + Math.min(score, 40) * 0.025);
       var f = (t / 2) % 1;
       var tri = 4 * Math.abs(f - 0.5) - 1;
-      var prev = layers[layers.length - 1];
-      if (current.axis === 'x') current.x = prev.x + tri * RANGE;
-      else current.z = prev.z + tri * RANGE;
+      if (current.axis === 'x') current.x = current.ox + tri * RANGE;
+      else current.z = current.oz + tri * RANGE;
       current.mesh.position.x = current.x;
       current.mesh.position.z = current.z;
     }
 
     for (var i = falling.length - 1; i >= 0; i--) {
-      var fb = falling[i];
-      fb.vy -= 420 * dt;
-      fb.mesh.position.y += fb.vy * dt;
-      fb.mesh.rotation.z += fb.spin;
-      if (fb.mesh.position.y < camY - 600) {
-        world.remove(fb.mesh); disposeGroup(fb.mesh);
+      var b = falling[i];
+      b.vy -= GRAVITY * dt;
+      b.y += b.vy * dt;
+      if (!b.toVoid) {
+        // Something else may have settled underneath meanwhile
+        var sup = support(b, b.y - b.h / 2 - b.vy * dt + 0.01);
+        if (sup) b.restY = top(sup) + b.h / 2;
+        else { b.toVoid = true; b.spin = (Math.random() - 0.5) * 0.05; }
+      }
+      if (!b.toVoid && b.y <= b.restY) {
+        b.y = b.restY;
+        b.mesh.position.y = b.y;
+        blocks.push(b);
         falling.splice(i, 1);
+        score = Math.max(score, Math.round((maxTop() - top(blocks[0])) / H));
+        if (b.next !== undefined && !over) spawn(b, b.next);
+        updateText();
+        continue;
+      }
+      b.mesh.position.y = b.y;
+      if (b.toVoid) {
+        b.mesh.rotation.z += b.spin;
+        if (b.y < camY - 900) { world.remove(b.mesh); disposeGroup(b.mesh); falling.splice(i, 1); }
       }
     }
 
-    var targetY = level * H;
+    // Keep the scene light: forget slabs far below the view
+    if (blocks.length > 120) {
+      var cutoff = maxTop() - 700;
+      for (var k = blocks.length - 1; k > 0; k--) {
+        if (top(blocks[k]) < cutoff) { world.remove(blocks[k].mesh); disposeGroup(blocks[k].mesh); blocks.splice(k, 1); }
+      }
+    }
+
+    var targetY = Math.max(0, maxTop());
     camY += (targetY - camY) * 0.06;
     cam.position.set(500, 500 + camY, 500);
     cam.lookAt(0, camY, 0);
 
     var w2 = canvas.clientWidth, h2 = canvas.clientHeight;
-    setCamFrustumTall(cam, frustum, w2 / h2);
+    setCamFrustum(cam, frustum, w2 / h2, 'fill');
     cam.updateProjectionMatrix();
     resize();
     renderer.render(scene, cam);
@@ -1047,105 +1127,111 @@ function createStack() {
   };
 }
 
-// === TOY 8: ISOVIST (top-down plan, visibility polygon from the cursor) ===
+// === TOY 8: ISOVIST (top-down modular plan, visibility from the cursor) ===
 function createIsovist() {
   var scene = new THREE.Scene();
   scene.background = new THREE.Color('#ffffff');
-  var w = canvas.clientWidth, h = canvas.clientHeight;
   var frustum = 200;
-  var aspect = w / h;
-  var cam = new THREE.OrthographicCamera(-frustum * aspect, frustum * aspect, frustum, -frustum, 1, 1000);
+  var cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 1000);
   cam.position.set(0, 0, 500);
   cam.lookAt(0, 0, 0);
 
-  var segs = [];
-  var bx, by, x0 = 0, x1 = 0, cxp = 0;
-  var wallGroup = new THREE.Group();
-  scene.add(wallGroup);
-  var wallMat = new THREE.MeshBasicMaterial({ color: '#000000' });
+  var black = new THREE.MeshBasicMaterial({ color: '#000000' });
+  var thinLine = new THREE.LineBasicMaterial({ color: '#000000' });
+  var plan = new THREE.Group();
+  scene.add(plan);
+  var vis = new THREE.Group();
+  scene.add(vis);
 
-  var visGeo = new THREE.BufferGeometry();
-  var visMesh = new THREE.Mesh(visGeo, new THREE.MeshBasicMaterial({
-    color: '#000000', transparent: true, opacity: 0.07, side: THREE.DoubleSide, depthWrite: false
-  }));
-  visMesh.frustumCulled = false;
-  scene.add(visMesh);
-  var outlineGeo = new THREE.BufferGeometry();
-  var outline = new THREE.LineLoop(outlineGeo, new THREE.LineBasicMaterial({ color: '#000000', transparent: true, opacity: 0.55 }));
-  outline.frustumCulled = false;
-  scene.add(outline);
-  var eye = new THREE.Mesh(new THREE.CircleGeometry(3.5, 20), new THREE.MeshBasicMaterial({ color: '#000000' }));
-  eye.position.z = 2;
-  scene.add(eye);
+  var segs = [], box = { x0: 0, x1: 0, y0: 0, y1: 0 }, M = 30, WALL = 3;
+  var pointer = trackPointer(null, function(st, e) {
+    // A tap moves the eye; a click without movement on desktop makes a new plan
+    if (e.pointerType === 'mouse') generate();
+  });
 
-  function wall(x1, y1, x2, y2) {
-    segs.push([x1, y1, x2, y2]);
-    var dx = x2 - x1, dy = y2 - y1, len = Math.sqrt(dx * dx + dy * dy);
-    var m = new THREE.Mesh(new THREE.PlaneGeometry(len + 3, 3), wallMat);
-    m.position.set((x1 + x2) / 2, (y1 + y2) / 2, 1);
-    m.rotation.z = Math.atan2(dy, dx);
-    wallGroup.add(m);
-  }
-
-  // Wall with one door opening, along a split line
-  function wallWithDoor(x1, y1, x2, y2) {
+  function bar(x1, y1, x2, y2, thick, group) {
     var len = Math.hypot(x2 - x1, y2 - y1);
-    var door = Math.min(26, len * 0.4);
-    if (len < 40) { return; }
-    var at = 0.2 + Math.random() * 0.6;
-    var a = at - door / len / 2, b = at + door / len / 2;
-    wall(x1, y1, x1 + (x2 - x1) * a, y1 + (y2 - y1) * a);
-    wall(x1 + (x2 - x1) * b, y1 + (y2 - y1) * b, x2, y2);
+    var m = new THREE.Mesh(new THREE.PlaneGeometry(len + thick, thick), black);
+    m.position.set((x1 + x2) / 2, (y1 + y2) / 2, 1);
+    m.rotation.z = Math.atan2(y2 - y1, x2 - x1);
+    group.add(m);
   }
 
-  // Binary space partition into rooms
+  // Walls live on a modular grid: every coordinate is an integer number of modules
+  function wall(gx1, gy1, gx2, gy2) {
+    var x1 = box.x0 + gx1 * M, y1 = box.y0 + gy1 * M, x2 = box.x0 + gx2 * M, y2 = box.y0 + gy2 * M;
+    segs.push([x1, y1, x2, y2]);
+    bar(x1, y1, x2, y2, WALL, plan);
+  }
+  function wallWithDoor(gx1, gy1, gx2, gy2) {
+    var len = Math.abs(gx2 - gx1) + Math.abs(gy2 - gy1);
+    if (len < 3) { wall(gx1, gy1, gx2, gy2); return; }
+    var at = 1 + Math.floor(Math.random() * (len - 2));
+    var dx = Math.sign(gx2 - gx1), dy = Math.sign(gy2 - gy1);
+    wall(gx1, gy1, gx1 + dx * at, gy1 + dy * at);
+    wall(gx1 + dx * (at + 1), gy1 + dy * (at + 1), gx2, gy2);
+  }
+
+  var rooms = [];
   function split(x0, y0, x1, y1, depth) {
     var rw = x1 - x0, rh = y1 - y0;
-    if (depth <= 0 || (rw < 110 && rh < 110)) return;
-    var vertical = rw > rh ? true : rh > rw ? false : Math.random() < 0.5;
+    var canV = rw >= 6, canH = rh >= 6;
+    if (depth <= 0 || (!canV && !canH)) { rooms.push([x0, y0, x1, y1]); return; }
+    var vertical = canV && (!canH || rw > rh || (rw === rh && Math.random() < 0.5));
     if (vertical) {
-      var sx = x0 + rw * (0.35 + Math.random() * 0.3);
+      var sx = x0 + 3 + Math.floor(Math.random() * (rw - 5));
       wallWithDoor(sx, y0, sx, y1);
-      split(x0, y0, sx, y1, depth - 1);
-      split(sx, y0, x1, y1, depth - 1);
+      split(x0, y0, sx, y1, depth - 1); split(sx, y0, x1, y1, depth - 1);
     } else {
-      var sy = y0 + rh * (0.35 + Math.random() * 0.3);
+      var sy = y0 + 3 + Math.floor(Math.random() * (rh - 5));
       wallWithDoor(x0, sy, x1, sy);
-      split(x0, y0, x1, sy, depth - 1);
-      split(x0, sy, x1, y1, depth - 1);
+      split(x0, y0, x1, sy, depth - 1); split(x0, sy, x1, y1, depth - 1);
     }
+  }
+
+  // Free screen area (in world units) left by the sidebar and the bottom controls
+  function freeArea() {
+    var cw = canvas.clientWidth, ch = canvas.clientHeight, a = cw / ch;
+    var af = adaptFrustum(frustum, a, 'fill');
+    var u = af * 2 / ch;
+    var left = 24, right = cw - (cw > 760 ? 48 : 24), topPx = cw > 760 ? 48 : 24, bottom = ch - (cw > 760 ? 96 : 120);
+    // The sidebar box is wider than its text, so measure the visible links instead
+    var links = document.querySelectorAll('.sidebar nav a, .sidebar .social-icons a, .sidebar .logo-btn');
+    var textRight = 0;
+    for (var i = 0; i < links.length; i++) textRight = Math.max(textRight, links[i].getBoundingClientRect().right);
+    if (textRight && cw > 760) left = Math.max(left, textRight + 48);
+    else topPx = 84;
+    return { x0: (left - cw / 2) * u, x1: (right - cw / 2) * u, y0: (ch / 2 - bottom) * u, y1: (ch / 2 - topPx) * u, u: u };
   }
 
   function generate() {
-    disposeGroup(wallGroup);
-    wallGroup.clear();
-    segs = [];
-    var a = canvas.clientWidth / canvas.clientHeight;
-    var af = adaptFrustum(frustum, a, 'fill');
-    var unitsPerPx = (af * 2) / canvas.clientHeight;
-    var left = -af * a, right = af * a;
-    var side = document.querySelector('.sidebar');
-    if (side && canvas.clientWidth > canvas.clientHeight) {
-      left += side.getBoundingClientRect().right * unitsPerPx;
-    }
-    var margin = 36 * unitsPerPx;
-    x0 = left + margin; x1 = right - margin;
-    by = af - 110 * unitsPerPx;
-    if (by > af * 0.82) by = af * 0.82;
-    bx = (x1 - x0) / 2; cxp = (x0 + x1) / 2;
-    wall(x0, -by, x1, -by); wall(x1, -by, x1, by);
-    wall(x1, by, x0, by); wall(x0, by, x0, -by);
-    split(x0, -by, x1, by, 4);
-    // A few free-standing columns
-    for (var i = 0; i < 6; i++) {
-      var cx = cxp + (Math.random() * 2 - 1) * (bx - 30), cy = (Math.random() * 2 - 1) * (by - 30), r = 5;
-      wall(cx - r, cy - r, cx + r, cy - r); wall(cx + r, cy - r, cx + r, cy + r);
-      wall(cx + r, cy + r, cx - r, cy + r); wall(cx - r, cy + r, cx - r, cy - r);
+    disposeGroup(plan); plan.clear(); segs = []; rooms = [];
+    var f = freeArea();
+    var fw = f.x1 - f.x0, fh = f.y1 - f.y0;
+    M = Math.max(14, Math.min(fw, fh) / 9);
+    var cols = Math.max(6, Math.floor(fw / M)), rowsN = Math.max(6, Math.floor(fh / M));
+    var pw = cols * M, ph = rowsN * M;
+    var cx = (f.x0 + f.x1) / 2, cy = (f.y0 + f.y1) / 2;
+    box = { x0: cx - pw / 2, x1: cx + pw / 2, y0: cy - ph / 2, y1: cy + ph / 2, cols: cols, rows: rowsN };
+    WALL = Math.max(2, M * 0.11);
+    wall(0, 0, cols, 0); wall(cols, 0, cols, rowsN); wall(cols, rowsN, 0, rowsN); wall(0, rowsN, 0, 0);
+    split(0, 0, cols, rowsN, 4);
+    // One column at the centre of each large room, on the grid and clear of walls
+    var c = M * 0.32;
+    for (var i = 0; i < rooms.length; i++) {
+      var r = rooms[i];
+      if (r[2] - r[0] < 4 || r[3] - r[1] < 4) continue;
+      var gx = Math.round((r[0] + r[2]) / 2), gy = Math.round((r[1] + r[3]) / 2);
+      var x = box.x0 + gx * M, y = box.y0 + gy * M;
+      segs.push([x - c, y - c, x + c, y - c], [x + c, y - c, x + c, y + c], [x + c, y + c, x - c, y + c], [x - c, y + c, x - c, y - c]);
+      var col = new THREE.Mesh(new THREE.PlaneGeometry(c * 2, c * 2), black);
+      col.position.set(x, y, 1);
+      plan.add(col);
     }
   }
 
   function cast(ox, oy, dx, dy) {
-    var best = Infinity;
+    var bestT = Infinity;
     for (var i = 0; i < segs.length; i++) {
       var s = segs[i];
       var ex = s[2] - s[0], ey = s[3] - s[1];
@@ -1153,9 +1239,9 @@ function createIsovist() {
       if (Math.abs(den) < 1e-9) continue;
       var tt = ((s[0] - ox) * ey - (s[1] - oy) * ex) / den;
       var u = ((s[0] - ox) * dy - (s[1] - oy) * dx) / den;
-      if (tt > 1e-6 && u >= -1e-6 && u <= 1 + 1e-6 && tt < best) best = tt;
+      if (tt > 1e-6 && u >= -1e-6 && u <= 1 + 1e-6 && tt < bestT) bestT = tt;
     }
-    return best;
+    return bestT;
   }
 
   function isovist(ox, oy) {
@@ -1164,7 +1250,7 @@ function createIsovist() {
       var s = segs[i];
       for (var k = 0; k < 2; k++) {
         var a = Math.atan2(s[k * 2 + 1] - oy, s[k * 2] - ox);
-        angles.push(a - 0.0001, a, a + 0.0001);
+        angles.push(a - 0.00005, a + 0.00005);
       }
     }
     angles.sort(function(p, q) { return p - q; });
@@ -1172,44 +1258,80 @@ function createIsovist() {
     for (var j = 0; j < angles.length; j++) {
       var dx = Math.cos(angles[j]), dy = Math.sin(angles[j]);
       var d = cast(ox, oy, dx, dy);
-      if (d < Infinity) pts.push(ox + dx * d, oy + dy * d);
+      if (d < Infinity) pts.push([ox + dx * d, oy + dy * d]);
     }
     return pts;
   }
 
-  generate();
-  var onClick = function() { generate(); };
-  canvas.addEventListener('click', onClick);
+  // Is the point inside a wall or column? Then keep the eye where it was
+  function blocked(x, y) {
+    for (var i = 0; i < segs.length; i++) {
+      var s = segs[i], ex = s[2] - s[0], ey = s[3] - s[1];
+      var l2 = ex * ex + ey * ey || 1;
+      var tt = Math.max(0, Math.min(1, ((x - s[0]) * ex + (y - s[1]) * ey) / l2));
+      if (Math.hypot(x - (s[0] + ex * tt), y - (s[1] + ey * tt)) < WALL) return true;
+    }
+    return false;
+  }
 
-  var lastText = 0;
+  generate();
+  var eye = { x: (box.x0 + box.x1) / 2 + M * 0.5, y: (box.y0 + box.y1) / 2 + M * 0.5 };
+  var resizeTimer = null, lastW = canvas.clientWidth, lastH = canvas.clientHeight, lastText = 0;
+  var eyeDot = new THREE.Mesh(new THREE.CircleGeometry(1, 24), black);
+  eyeDot.position.z = 3;
+  scene.add(eyeDot);
 
   function animate() {
     animId = requestAnimationFrame(animate);
-    var w2 = canvas.clientWidth, h2 = canvas.clientHeight;
-    var a2 = w2 / h2;
-    var af = adaptFrustum(frustum, a2, 'fill');
-    var ox = Math.max(x0 + 2, Math.min(x1 - 2, mouse.x * af * a2));
-    var oy = Math.max(-by + 2, Math.min(by - 2, mouse.y * af));
-    eye.position.x = ox; eye.position.y = oy;
-
-    var pts = isovist(ox, oy);
-    var n = pts.length / 2;
-    var tri = new Float32Array(n * 9), ol = new Float32Array(n * 3), area = 0;
-    for (var i = 0; i < n; i++) {
-      var i2 = (i + 1) % n;
-      var px = pts[i * 2], py = pts[i * 2 + 1], qx = pts[i2 * 2], qy = pts[i2 * 2 + 1];
-      tri.set([ox, oy, 0, px, py, 0, qx, qy, 0], i * 9);
-      ol.set([px, py, 0.5], i * 3);
-      area += (px - ox) * (qy - oy) - (qx - ox) * (py - oy);
+    var w2 = canvas.clientWidth, h2 = canvas.clientHeight, a2 = w2 / h2;
+    if (w2 !== lastW || h2 !== lastH) {
+      lastW = w2; lastH = h2;
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(function() { generate(); eye.x = (box.x0 + box.x1) / 2 + M * 0.5; eye.y = (box.y0 + box.y1) / 2 + M * 0.5; }, 200);
     }
-    visGeo.setAttribute('position', new THREE.BufferAttribute(tri, 3));
-    outlineGeo.setAttribute('position', new THREE.BufferAttribute(ol, 3));
+    var af = adaptFrustum(frustum, a2, 'fill');
+    var px = pointer.moved ? pointer.x : mouse.x, py = pointer.moved ? pointer.y : mouse.y;
+    if (pointer.moved || mouse.x || mouse.y) {
+      var tx = Math.max(box.x0 + WALL * 2, Math.min(box.x1 - WALL * 2, px * af * a2));
+      var ty = Math.max(box.y0 + WALL * 2, Math.min(box.y1 - WALL * 2, py * af));
+      if (!blocked(tx, ty)) { eye.x = tx; eye.y = ty; }
+    }
+    eyeDot.scale.setScalar(Math.max(3, M * 0.14));
+    eyeDot.position.x = eye.x; eyeDot.position.y = eye.y;
+
+    // Draw the visibility polygon as a crisp black outline with rays to its corners
+    disposeGroup(vis); vis.clear();
+    var pts = isovist(eye.x, eye.y), n = pts.length, area = 0;
+    var line = Math.max(1, WALL * 0.4) / 2;
+    var tris = [], rays = [];
+    for (var i = 0; i < n; i++) {
+      var p = pts[i], q = pts[(i + 1) % n];
+      area += (p[0] - eye.x) * (q[1] - eye.y) - (q[0] - eye.x) * (p[1] - eye.y);
+      var ex = q[0] - p[0], ey = q[1] - p[1], el = Math.hypot(ex, ey);
+      if (el > 0.5) {
+        var nx = -ey / el * line, ny = ex / el * line, tx = ex / el * line, ty = ey / el * line;
+        var ax = p[0] - tx, ay = p[1] - ty, bx = q[0] + tx, by = q[1] + ty;
+        tris.push(ax + nx, ay + ny, 2, bx + nx, by + ny, 2, bx - nx, by - ny, 2, ax + nx, ay + ny, 2, bx - nx, by - ny, 2, ax - nx, ay - ny, 2);
+      }
+      rays.push(eye.x, eye.y, 2, p[0], p[1], 2);
+    }
+    var tg = new THREE.BufferGeometry();
+    tg.setAttribute('position', new THREE.Float32BufferAttribute(tris, 3));
+    var outlineMesh = new THREE.Mesh(tg, black);
+    outlineMesh.frustumCulled = false;
+    vis.add(outlineMesh);
+    var rg = new THREE.BufferGeometry();
+    rg.setAttribute('position', new THREE.Float32BufferAttribute(rays, 3));
+    var rayLines = new THREE.LineSegments(rg, thinLine);
+    rayLines.frustumCulled = false;
+    vis.add(rayLines);
 
     var now = performance.now();
-    if (now - lastText > 120) {
+    if (now - lastText > 150) {
       lastText = now;
-      // 10 units = 1 m
-      setInstructions('visible area ' + Math.round(Math.abs(area) / 2 / 100) + ' m² · click for a new plan');
+      // One module is 1.2 m
+      var m2 = Math.abs(area) / 2 / (M * M) * 1.44;
+      setInstructions('visible area ' + Math.round(m2) + ' m² · move to look around · click for a new plan');
     }
 
     setCamFrustum(cam, frustum, a2, 'fill');
@@ -1220,9 +1342,9 @@ function createIsovist() {
   animate();
 
   createIsovist.cleanup = function() {
-    canvas.removeEventListener('click', onClick);
-    disposeGroup(wallGroup);
-    visGeo.dispose(); outlineGeo.dispose();
+    pointer.dispose();
+    clearTimeout(resizeTimer);
+    disposeGroup(plan); disposeGroup(vis);
     scene.clear();
   };
 }
@@ -1348,146 +1470,177 @@ function createVoronoi() {
   };
 }
 
-// === TOY 10: LIFE (isometric, Conway generations stacked over time) ===
+
+// === TOY 10: LIFE (isometric, Conway's rules — long-lived cells grow into towers) ===
 function createLife() {
   var scene = new THREE.Scene();
   scene.background = new THREE.Color('#ffffff');
-  var w = canvas.clientWidth, h = canvas.clientHeight;
-  var frustum = 300;
-  var cam = new THREE.OrthographicCamera(-frustum * w / h, frustum * w / h, frustum, -frustum, 1, 3000);
+  var cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 4000);
   cam.position.set(500, 500, 500);
   cam.lookAt(0, 0, 0);
 
-  var N = 34, C = 11, L = 16, STEP_MS = 200;
+  var N = 30, C = 12, STEP_MS = 260, MAX_FLOORS = 9, FLOOR = C * 0.55;
   var half = N * C / 2;
-  var grid = new Uint8Array(N * N);
-  var history = [];
+  var alive = new Uint8Array(N * N), age = new Uint16Array(N * N), hgt = new Float32Array(N * N);
+  var generation = 0, stale = 0, prevKey = '', prevKey2 = '';
 
   var fillMat = new THREE.MeshBasicMaterial({
     color: '#ffffff', polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1
   });
-  var cubeGeo = new THREE.BoxGeometry(C * 0.9, C * 0.9, C * 0.9);
-  var fills = new THREE.InstancedMesh(cubeGeo, fillMat, N * N * L);
+  var unit = new THREE.BoxGeometry(1, 1, 1);
+  var fills = new THREE.InstancedMesh(unit, fillMat, N * N);
   fills.frustumCulled = false;
-  var stackGroup = new THREE.Group();
-  stackGroup.add(fills);
-  scene.add(stackGroup);
-
-  // Unit cube edges, reused for every live cell
-  var edgeTemplate = new THREE.EdgesGeometry(cubeGeo).attributes.position.array;
-  var edgePos = new Float32Array(N * N * L * edgeTemplate.length);
+  scene.add(fills);
+  var tmpl = new THREE.EdgesGeometry(unit).attributes.position.array;
+  var edgePos = new Float32Array(N * N * tmpl.length);
   var edgeGeo = new THREE.BufferGeometry();
   edgeGeo.setAttribute('position', new THREE.BufferAttribute(edgePos, 3));
   var edges = new THREE.LineSegments(edgeGeo, new THREE.LineBasicMaterial({ color: '#000000' }));
   edges.frustumCulled = false;
-  stackGroup.add(edges);
+  scene.add(edges);
+
+  // The site: a thin outline of the board, with a tick at every 5th cell
+  var siteV = [-half, 0, -half, half, 0, -half, half, 0, -half, half, 0, half, half, 0, half, -half, 0, half, -half, 0, half, -half, 0, -half];
+  for (var k = 5; k < N; k += 5) {
+    var p = -half + k * C;
+    siteV.push(p, 0, -half, p, 0, -half - C * 0.6, -half, 0, p, -half - C * 0.6, 0, p);
+  }
+  var siteGeo = new THREE.BufferGeometry();
+  siteGeo.setAttribute('position', new THREE.Float32BufferAttribute(siteV, 3));
+  scene.add(new THREE.LineSegments(siteGeo, new THREE.LineBasicMaterial({ color: '#000000' })));
 
   function seed() {
-    grid.fill(0);
-    for (var i = 0; i < N; i++) for (var j = 0; j < N; j++) {
-      var di = i - N / 2, dj = j - N / 2;
-      if (di * di + dj * dj < (N * 0.32) * (N * 0.32) && Math.random() < 0.32) grid[i * N + j] = 1;
+    alive.fill(0); age.fill(0); generation = 0; stale = 0;
+    // A few classic patterns scattered on the board, plus some noise
+    var shapes = [
+      [[0,1],[1,2],[2,0],[2,1],[2,2]],
+      [[0,1],[0,2],[1,0],[1,1],[2,1]],
+      [[0,0],[0,1],[0,2],[1,0],[2,1]],
+      [[0,1],[1,1],[2,1]]
+    ];
+    for (var s = 0; s < 9; s++) {
+      var sh = shapes[Math.floor(Math.random() * shapes.length)];
+      var ox = 2 + Math.floor(Math.random() * (N - 6)), oz = 2 + Math.floor(Math.random() * (N - 6));
+      for (var i = 0; i < sh.length; i++) alive[(ox + sh[i][0]) * N + oz + sh[i][1]] = 1;
     }
-    history = [];
+    for (var j = 0; j < N * N; j++) {
+      var gi = Math.floor(j / N), gj = j % N, di = gi - N / 2, dj = gj - N / 2;
+      if (di * di + dj * dj < (N * 0.22) * (N * 0.22) && Math.random() < 0.35) alive[j] = 1;
+    }
   }
 
-  function stepLife() {
+  function step() {
     var next = new Uint8Array(N * N);
     for (var i = 0; i < N; i++) for (var j = 0; j < N; j++) {
       var c = 0;
       for (var di = -1; di <= 1; di++) for (var dj = -1; dj <= 1; dj++) {
-        if (di || dj) c += grid[((i + di + N) % N) * N + ((j + dj + N) % N)];
+        if (di || dj) c += alive[((i + di + N) % N) * N + ((j + dj + N) % N)];
       }
-      var alive = grid[i * N + j];
-      next[i * N + j] = (c === 3 || (alive && c === 2)) ? 1 : 0;
+      var idx = i * N + j;
+      next[idx] = (c === 3 || (alive[idx] && c === 2)) ? 1 : 0;
+      age[idx] = next[idx] ? Math.min(age[idx] + 1, 999) : 0;
     }
-    grid = next;
+    alive = next;
+    generation++;
+    var key = alive.join('');
+    stale = (key === prevKey || key === prevKey2 || key.indexOf('1') < 0) ? stale + 1 : 0;
+    prevKey2 = prevKey; prevKey = key;
+    if (stale > 14) seed();
+  }
+
+  // Drag (mouse or finger) to draw living cells on the board
+  var raycaster = new THREE.Raycaster(), ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hit = new THREE.Vector3();
+  function paint(st) {
+    raycaster.setFromCamera(new THREE.Vector2(st.x, st.y), cam);
+    if (!raycaster.ray.intersectPlane(ground, hit)) return;
+    var ci = Math.floor((hit.x + half) / C), cj = Math.floor((hit.z + half) / C);
+    for (var di = -1; di <= 1; di++) for (var dj = -1; dj <= 1; dj++) {
+      var ii = ci + di, jj = cj + dj;
+      if (ii < 0 || jj < 0 || ii >= N || jj >= N) continue;
+      if (Math.random() < 0.6) { alive[ii * N + jj] = 1; }
+    }
+    stale = 0;
+  }
+  var lastPaint = 0;
+  var pointer = trackPointer(function(st, e) {
+    var now = performance.now();
+    if ((st.down || e.pointerType === 'mouse') && now - lastPaint > 45) { lastPaint = now; paint(st); }
+  }, function(st, e) {
+    var now = performance.now();
+    if (now - lastTap < 320) { seed(); lastTap = 0; return; }
+    lastTap = now;
+    paint(st);
+  });
+  var lastTap = 0;
+
+  // Fit the board (and its tallest towers) to any viewport
+  var fitFor = { w: 0, h: 0 }, corners = [];
+  [-half, half].forEach(function(x) { [-half, half].forEach(function(z) { [0, MAX_FLOORS * FLOOR + C].forEach(function(y) { corners.push(new THREE.Vector3(x, y, z)); }); }); });
+  function fit() {
+    var w2 = canvas.clientWidth, h2 = canvas.clientHeight, a = w2 / h2;
+    if (w2 === fitFor.w && h2 === fitFor.h) return;
+    fitFor = { w: w2, h: h2 };
+    cam.updateMatrixWorld();
+    var inv = cam.matrixWorldInverse, minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    corners.forEach(function(v) {
+      var p = v.clone().applyMatrix4(inv);
+      minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x); minY = Math.min(minY, p.y); maxY = Math.max(maxY, p.y);
+    });
+    // Leave room for the bottom controls and, on wide screens, the sidebar
+    var hw = (maxX - minX) / 2, hh = (maxY - minY) / 2;
+    var f = Math.max(hh / 0.78, hw / (a * (w2 > 760 ? 0.72 : 0.92)));
+    var cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
+    var shiftX = w2 > 760 ? f * a * 0.14 : 0;
+    cam.left = cx - f * a - shiftX; cam.right = cx + f * a - shiftX;
+    cam.top = cy + f + f * 0.06; cam.bottom = cy - f + f * 0.06;
+    cam.updateProjectionMatrix();
   }
 
   var mtx = new THREE.Matrix4();
-  function rebuild() {
-    var count = 0, k = 0;
-    var base = -(history.length - 1) * C / 2;
-    for (var l = 0; l < history.length; l++) {
-      var g = history[l], y = base + l * C;
-      for (var i = 0; i < N; i++) for (var j = 0; j < N; j++) {
-        if (!g[i * N + j]) continue;
-        var x = i * C - half + C / 2, z = j * C - half + C / 2;
-        mtx.makeTranslation(x, y, z);
-        fills.setMatrixAt(count++, mtx);
-        for (var e = 0; e < edgeTemplate.length; e += 3) {
-          edgePos[k++] = edgeTemplate[e] + x;
-          edgePos[k++] = edgeTemplate[e + 1] + y;
-          edgePos[k++] = edgeTemplate[e + 2] + z;
-        }
+  function draw() {
+    var count = 0, k = 0, s = C * 0.82;
+    for (var idx = 0; idx < N * N; idx++) {
+      var target = alive[idx] ? FLOOR * (1 + Math.min(age[idx], MAX_FLOORS)) : 0;
+      hgt[idx] += (target - hgt[idx]) * 0.18;
+      var hh = hgt[idx];
+      if (hh < 0.4) continue;
+      var x = Math.floor(idx / N) * C - half + C / 2, z = (idx % N) * C - half + C / 2;
+      mtx.makeScale(s, hh, s).setPosition(x, hh / 2, z);
+      fills.setMatrixAt(count++, mtx);
+      for (var e = 0; e < tmpl.length; e += 3) {
+        edgePos[k++] = tmpl[e] * s + x;
+        edgePos[k++] = tmpl[e + 1] * hh + hh / 2;
+        edgePos[k++] = tmpl[e + 2] * s + z;
       }
     }
     fills.count = count;
     fills.instanceMatrix.needsUpdate = true;
     edgeGeo.setDrawRange(0, k / 3);
     edgeGeo.attributes.position.needsUpdate = true;
+    return count;
   }
-
-  function population(g) { var s = 0; for (var i = 0; i < g.length; i++) s += g[i]; return s; }
-
-  // Cursor paints live cells into the newest generation
-  var raycaster = new THREE.Raycaster();
-  var plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
-  var hit = new THREE.Vector3();
-  var lastMx = mouse.x, lastMy = mouse.y;
-  function paint() {
-    if (mouse.x === lastMx && mouse.y === lastMy) return;
-    lastMx = mouse.x; lastMy = mouse.y;
-    var topY = (history.length - 1) * C / 2 + stackGroup.position.y;
-    plane.constant = -topY;
-    raycaster.setFromCamera(new THREE.Vector2(mouse.x, mouse.y), cam);
-    if (!raycaster.ray.intersectPlane(plane, hit)) return;
-    var ci = Math.floor((hit.x + half) / C), cj = Math.floor((hit.z + half) / C);
-    for (var n = 0; n < 4; n++) {
-      var ii = ci + Math.round((Math.random() - 0.5) * 3), jj = cj + Math.round((Math.random() - 0.5) * 3);
-      if (ii >= 0 && ii < N && jj >= 0 && jj < N) grid[ii * N + jj] = 1;
-    }
-  }
-
-  var onClick = function() { seed(); };
-  canvas.addEventListener('click', onClick);
 
   seed();
-  history.push(grid.slice());
-  rebuild();
-  var lastStep = performance.now(), stale = 0;
+  var lastStep = performance.now(), lastText = 0;
 
   function animate() {
     animId = requestAnimationFrame(animate);
     var now = performance.now();
-    paint();
-    if (now - lastStep > STEP_MS) {
-      lastStep = now;
-      stepLife();
-      var pop = population(grid);
-      var prev = history[history.length - 2];
-      var same = prev && prev.every(function(v, i) { return v === grid[i]; });
-      stale = (pop === 0 || same) ? stale + 1 : 0;
-      if (stale > 12) { seed(); stale = 0; }
-      history.push(grid.slice());
-      if (history.length > L) history.shift();
-      rebuild();
-      stackGroup.position.y = C / 2;
-      setInstructions('live cells ' + population(grid) + ' · move cursor to seed · click to reset');
+    if (now - lastStep > STEP_MS) { lastStep = now; step(); }
+    var live = draw();
+    if (now - lastText > 250) {
+      lastText = now;
+      setInstructions('generation ' + generation + ' · ' + live + ' cells · drag to draw · double-click to reset');
     }
-    stackGroup.position.y *= 0.85;
-
-    var w2 = canvas.clientWidth, h2 = canvas.clientHeight;
-    setCamFrustumTall(cam, frustum, w2 / h2);
-    cam.updateProjectionMatrix();
+    fit();
     resize();
     renderer.render(scene, cam);
   }
   animate();
 
   createLife.cleanup = function() {
-    canvas.removeEventListener('click', onClick);
-    cubeGeo.dispose(); edgeGeo.dispose(); fills.dispose();
+    pointer.dispose();
+    unit.dispose(); edgeGeo.dispose(); siteGeo.dispose(); fills.dispose();
     scene.clear();
   };
 }

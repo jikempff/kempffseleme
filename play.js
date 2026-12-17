@@ -1884,7 +1884,7 @@ function hookShowPage() {
   var origShowPage = window.showPage;
   if (!origShowPage) return;
   window.showPage = function(id) {
-    origShowPage(id);
+    origShowPage.apply(this, arguments);
     if (id === 'play') {
       setTimeout(function() {
         if (!renderer) initPlay();

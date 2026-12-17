@@ -546,6 +546,31 @@
       opacity: 0.45;
     }
 
+    /* ── Screen-reader-only text and skip link ── */
+    .sr-only {
+      position: absolute !important;
+      width: 1px; height: 1px;
+      padding: 0; margin: -1px;
+      overflow: hidden; clip: rect(0 0 0 0);
+      white-space: nowrap; border: 0;
+    }
+    .skip-link {
+      position: fixed;
+      top: 12px; left: 12px;
+      z-index: 200;
+      padding: 10px 16px;
+      background: var(--fg);
+      color: var(--bg);
+      font-size: 0.75rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      font-weight: 500;
+      text-decoration: none;
+      transform: translateY(-200%);
+    }
+    .skip-link:focus { transform: none; }
+    .content:focus { outline: none; }
+
     /* ── Focus states (keyboard accessibility) ── */
     nav a:focus-visible,
     .logo-btn:focus-visible,
@@ -745,6 +770,11 @@
         pointer-events: auto;
       }
       .logo-btn { display: none; }
+      /* Home on mobile: the menu is the landing page, not a blank screen */
+      .shell.home-mode .sidebar { display: flex; opacity: 1; }
+      .shell.home-mode .sidebar nav a,
+      .shell.home-mode .sidebar .social-icons { opacity: 1; transform: none; }
+      .shell.home-mode .hamburger { display: none; }
       /* In play mode on mobile: disable pointer-events on hidden sidebar children */
       .shell.play-mode .sidebar * { pointer-events: none; }
       /* When menu is open in play mode, restore background + pointer events */
@@ -775,15 +805,17 @@
 <body>
 <div class="shell">
 
+  <a class="skip-link" href="#main">Skip to content</a>
+
   <!-- Mobile logo + hamburger -->
-  <button class="mobile-logo" onclick="showPage('home')" aria-label="Home">
+  <a class="mobile-logo" href="/" data-page="home" aria-label="kempff/seleme, home">
     <svg viewBox="0 0 566.9 566.9" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
       <polygon points="311.8,332.4 311.8,460.5 255.1,460.5 255.1,106.1 311.8,106.1 311.8,234.2 422.7,170.2 451.1,219.3 340.2,283.3 451.1,347.3 422.7,396.4"/>
       <rect x="141.7" y="254.9" width="56.7" height="56.7"/>
     </svg>
-  </button>
-  <button class="hamburger" onclick="toggleMenu()" aria-label="Menu">
-    <svg viewBox="0 0 566.9 566.9" fill="var(--fg)">
+  </a>
+  <button class="hamburger" type="button" onclick="toggleMenu()" aria-label="Menu" aria-expanded="false" aria-controls="sidebar">
+    <svg viewBox="0 0 566.9 566.9" fill="var(--fg)" aria-hidden="true" focusable="false">
       <rect x="255.1" y="-7.15" width="56.7" height="354.4" transform="translate(453.5 -113.4) rotate(90)"/>
       <rect x="255.1" y="219.65" width="56.7" height="354.4" transform="translate(680.3 113.4) rotate(90)"/>
       <rect x="255.1" y="106.25" width="56.7" height="354.4" transform="translate(566.9 0) rotate(90)"/>
@@ -792,24 +824,24 @@
   <div class="menu-overlay" onclick="closeMenu()"></div>
 
   <!-- Sidebar -->
-  <aside class="sidebar">
+  <aside class="sidebar" id="sidebar">
 
-    <button class="logo-btn" onclick="showPage('home')" aria-label="Home">
+    <a class="logo-btn" href="/" data-page="home" aria-label="kempff/seleme, home">
       <svg viewBox="0 0 566.9 566.9" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
         <polygon points="311.8,332.4 311.8,460.5 255.1,460.5 255.1,106.1 311.8,106.1 311.8,234.2 422.7,170.2 451.1,219.3 340.2,283.3 451.1,347.3 422.7,396.4"/>
         <rect x="141.7" y="254.9" width="56.7" height="56.7"/>
       </svg>
-    </button>
+    </a>
 
-    <nav>
-      <a href="#" id="nav-bio"        onclick="showPage('bio');        return false;">bio</a>
-      <a href="#" id="nav-cv"         onclick="showPage('cv');         return false;">resume</a>
-      <a href="assets/portfolio.pdf" id="nav-portfolio" target="_blank" rel="noopener">portfolio</a>
-      <a href="#" id="nav-writings"   onclick="showPage('writings');   return false;">writings</a>
-      <a href="https://andeo.app/" target="_blank" rel="noopener">andeo</a>
-      <a href="mite/">mite</a>
-      <a href="#" id="nav-play"       onclick="showPage('play');       return false;">play</a>
-      <a href="#" id="nav-contact"    onclick="showPage('contact');    return false;" class="contact-link">contact</a>
+    <nav id="site-nav" aria-label="Main">
+      <a href="/bio" id="nav-bio" data-page="bio">bio</a>
+      <a href="/cv" id="nav-cv" data-page="cv">resume</a>
+      <a href="/assets/portfolio.pdf" id="nav-portfolio" target="_blank" rel="noopener">portfolio<span class="sr-only"> (PDF, 56&nbsp;MB, opens in a new tab)</span></a>
+      <a href="/writings" id="nav-writings" data-page="writings">writings</a>
+      <a href="https://andeo.app/" target="_blank" rel="noopener">andeo<span class="sr-only"> (opens in a new tab)</span></a>
+      <a href="/mite/">mite</a>
+      <a href="/play" id="nav-play" data-page="play">play</a>
+      <a href="/contact" id="nav-contact" data-page="contact" class="contact-link">contact</a>
     </nav>
 
     <div class="social-icons">
@@ -836,11 +868,11 @@
   </aside>
 
   <!-- Content -->
-  <main class="content">
+  <main class="content" id="main" tabindex="-1">
 
-    <section class="page active" id="home"></section>
+    <section class="page active" id="home" aria-label="Home"></section>
 
-    <section class="page" id="bio">
+    <section class="page" id="bio" aria-label="Bio">
       <div class="bio-grid">
         <img class="bio-photo" src="assets/photo.jpg" alt="José Ignacio Kempff Seleme">
         <div class="bio-text">
@@ -851,7 +883,7 @@
       </div>
     </section>
 
-    <section class="page" id="writings">
+    <section class="page" id="writings" aria-label="Writings">
 
       <div class="entry">
         <div class="entry-img"><img src="assets/img-scoring-the-sky-map.webp" alt="Scoring the Sky"></div>
@@ -900,7 +932,7 @@
 
     </section>
 
-    <section class="page" id="cv">
+    <section class="page" id="cv" aria-label="Resume">
       <div class="cv-page">
 
         <div class="cv-header">
@@ -1198,7 +1230,7 @@
       </div>
     </section>
 
-    <section class="page" id="play">
+    <section class="page" id="play" aria-label="Play">
       <div class="play-container">
         <canvas id="play-canvas"></canvas>
         <button class="play-switch play-switch-prev" onclick="prevToy()">
@@ -1216,7 +1248,7 @@
       </div>
     </section>
 
-    <section class="page" id="contact">
+    <section class="page" id="contact" aria-label="Contact">
       <div class="contact-form">
         <div class="form-group">
           <div class="form-label">name</div>
@@ -1252,41 +1284,76 @@
 
 <script>
   const internalPages = ['bio', 'writings', 'play', 'cv', 'contact'];
+  const pageTitles = { home: '', bio: 'bio', cv: 'resume', writings: 'writings', play: 'play', contact: 'contact' };
+  const siteTitle = 'kempff/seleme';
 
-  function toggleMenu() {
+  function setMenu(open) {
     const sidebar = document.querySelector('.sidebar');
     const overlay = document.querySelector('.menu-overlay');
-    sidebar.classList.toggle('open');
-    overlay.classList.toggle('active');
+    const burger = document.querySelector('.hamburger');
+    sidebar.classList.toggle('open', open);
+    overlay.classList.toggle('active', open);
+    burger.setAttribute('aria-expanded', open ? 'true' : 'false');
+    burger.setAttribute('aria-label', open ? 'Close menu' : 'Menu');
   }
-  function closeMenu() {
-    document.querySelector('.sidebar').classList.remove('open');
-    document.querySelector('.menu-overlay').classList.remove('active');
+  function toggleMenu() {
+    const open = !document.querySelector('.sidebar').classList.contains('open');
+    setMenu(open);
+    if (open) {
+      const first = document.querySelector('#site-nav a');
+      if (first) first.focus({ preventScroll: true });
+    }
   }
+  function closeMenu() { setMenu(false); }
+  document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape' && document.querySelector('.sidebar').classList.contains('open')) {
+      closeMenu();
+      document.querySelector('.hamburger').focus();
+    }
+  });
 
-  function showPage(id, pushState) {
+  function showPage(id, pushState, moveFocus) {
+    if (id !== 'home' && internalPages.indexOf(id) === -1) id = 'home';
     document.querySelectorAll('.page').forEach(p => {
       p.classList.toggle('active', p.id === id);
     });
     internalPages.forEach(p => {
       const el = document.getElementById('nav-' + p);
-      if (el) el.classList.toggle('active', p === id);
+      if (!el) return;
+      el.classList.toggle('active', p === id);
+      if (p === id) el.setAttribute('aria-current', 'page');
+      else el.removeAttribute('aria-current');
     });
-    document.querySelector('.content').classList.toggle('play-active', id === 'play');
+    const content = document.querySelector('.content');
+    content.classList.toggle('play-active', id === 'play');
     document.querySelector('.shell').classList.toggle('play-mode', id === 'play');
+    document.querySelector('.shell').classList.toggle('home-mode', id === 'home');
+    document.title = pageTitles[id] ? pageTitles[id] + ' · ' + siteTitle : siteTitle;
     closeMenu();
-    window.scrollTo(0, 0);
+    // Desktop scrolls inside .content, mobile scrolls the window: reset both
+    content.scrollTo({ top: 0, behavior: 'instant' });
+    window.scrollTo({ top: 0, behavior: 'instant' });
     if (pushState !== false) {
       history.pushState(null, '', id === 'home' ? '/' : '/' + id);
     }
+    if (moveFocus && id !== 'home') content.focus({ preventScroll: true });
   }
+
+  // Internal links are real URLs (open in new tab, copy link) but switch pages in place
+  document.addEventListener('click', function(e) {
+    const a = e.target.closest('a[data-page]');
+    if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    const id = a.getAttribute('data-page');
+    const current = document.querySelector('.page.active');
+    if (current && current.id === id) { closeMenu(); return; }
+    showPage(id, true, e.detail === 0);
+  });
 
   // Handle back/forward navigation
   window.addEventListener('popstate', function() {
-    var path = location.pathname.replace(/^\//, '') || 'home';
-    if (internalPages.indexOf(path) !== -1 || path === 'home') {
-      showPage(path, false);
-    }
+    var path = location.pathname.replace(/^\/|\/$/g, '') || 'home';
+    showPage(path, false);
   });
 
   // Load correct page from URL on first visit
@@ -1295,7 +1362,7 @@
     var params = new URLSearchParams(location.search);
     var redirectPath = params.get('p');
     if (redirectPath) {
-      var cleanPath = redirectPath.replace(/^\//, '');
+      var cleanPath = redirectPath.replace(/^\/|\/$/g, '');
       if (internalPages.indexOf(cleanPath) !== -1) {
         history.replaceState(null, '', '/' + cleanPath);
         showPage(cleanPath, false);
@@ -1304,10 +1371,8 @@
         history.replaceState(null, '', '/');
       }
     }
-    var path = location.pathname.replace(/^\//, '') || 'home';
-    if (internalPages.indexOf(path) !== -1) {
-      showPage(path, false);
-    }
+    var path = location.pathname.replace(/^\/|\/$/g, '') || 'home';
+    showPage(internalPages.indexOf(path) !== -1 ? path : 'home', false);
   })();
 
   function handleSubmit(btn) {

@@ -336,6 +336,27 @@
       transition: background 0.25s ease, transform 0.25s cubic-bezier(0.25, 0.46, 0.45, 0.94);
     }
     .btn-submit:hover { background: #333; transform: translateY(-1px); }
+    .btn-submit:disabled { background: #555; cursor: progress; transform: none; }
+    fieldset.form-group { border: 0; min-width: 0; }
+    legend.form-label { padding: 0; }
+    .field-error {
+      min-height: 1.4em;
+      margin-top: 6px;
+      font-size: clamp(0.72rem, 0.8vw, 0.95rem);
+      color: #b00020;
+    }
+    .field-error:empty { min-height: 0; margin-top: 0; }
+    input[aria-invalid="true"], textarea[aria-invalid="true"] { border-color: #b00020; }
+    .form-status {
+      flex: 1;
+      align-self: center;
+      margin-right: clamp(14px, 2vw, 28px);
+      font-size: clamp(0.85rem, 0.95vw, 1.05rem);
+      line-height: 1.5;
+    }
+    .form-status.is-error { color: #b00020; }
+    .form-status a { color: inherit; }
+    .hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
 
     /* ── CV ── */
     .cv-page {
@@ -801,7 +822,8 @@
       .social-icons { gap: 10px; }
       .social-icons svg { width: 15px; height: 15px; }
       .btn-submit { width: 100%; }
-      .form-submit-row { justify-content: stretch; }
+      .form-submit-row { justify-content: stretch; flex-direction: column-reverse; gap: 14px; }
+      .form-status { margin-right: 0; }
       /* Play buttons: safe from browser chrome */
       .play-switch { bottom: calc(env(safe-area-inset-bottom, 20px) + 24px); }
       .play-switch-prev { left: 12px; bottom: calc(env(safe-area-inset-bottom, 20px) + 24px); }
@@ -1263,34 +1285,44 @@
     </section>
 
     <section class="page" id="contact" aria-label="Contact">
-      <div class="contact-form">
-        <div class="form-group">
-          <div class="form-label">name</div>
+      <form class="contact-form" id="contact-form" action="https://formspree.io/f/xpqbvnlj" method="POST" novalidate>
+        <fieldset class="form-group">
+          <legend class="form-label">name</legend>
           <div class="form-row">
-            <div>
-              <label class="form-label">First Name <span class="req">(required)</span></label>
-              <input type="text" name="first_name" required autocomplete="given-name">
+            <div class="field">
+              <label class="form-label" for="cf-first">First Name <span class="req">(required)</span></label>
+              <input type="text" id="cf-first" name="first_name" required autocomplete="given-name" aria-describedby="cf-first-err">
+              <p class="field-error" id="cf-first-err"></p>
             </div>
-            <div>
-              <label class="form-label">Last Name <span class="req">(required)</span></label>
-              <input type="text" name="last_name" required autocomplete="family-name">
+            <div class="field">
+              <label class="form-label" for="cf-last">Last Name <span class="req">(required)</span></label>
+              <input type="text" id="cf-last" name="last_name" required autocomplete="family-name" aria-describedby="cf-last-err">
+              <p class="field-error" id="cf-last-err"></p>
             </div>
           </div>
+        </fieldset>
+        <div class="form-group field">
+          <label class="form-label" for="cf-email">email address <span class="req">(required)</span></label>
+          <input type="email" id="cf-email" name="email" required autocomplete="email" inputmode="email" aria-describedby="cf-email-err">
+          <p class="field-error" id="cf-email-err"></p>
         </div>
-        <div class="form-group">
-          <label class="form-label">email address <span class="req">(required)</span></label>
-          <input type="email" name="email" required autocomplete="email">
+        <div class="form-group field">
+          <label class="form-label" for="cf-subject">subject <span class="req">(required)</span></label>
+          <input type="text" id="cf-subject" name="_subject" required aria-describedby="cf-subject-err">
+          <p class="field-error" id="cf-subject-err"></p>
         </div>
-        <div class="form-group">
-          <label class="form-label">subject <span class="req">(required)</span></label>
-          <input type="text" name="_subject" required>
+        <div class="form-group field">
+          <label class="form-label" for="cf-message">message <span class="req">(required)</span></label>
+          <textarea id="cf-message" name="message" required aria-describedby="cf-message-err"></textarea>
+          <p class="field-error" id="cf-message-err"></p>
         </div>
-        <div class="form-group">
-          <label class="form-label">message <span class="req">(required)</span></label>
-          <textarea name="message" required></textarea>
+        <!-- Honeypot: hidden from people, filled by bots; Formspree drops these -->
+        <div class="hp" aria-hidden="true"><label>Leave empty <input type="text" name="_gotcha" tabindex="-1" autocomplete="off"></label></div>
+        <div class="form-submit-row">
+          <p class="form-status" id="cf-status" role="status" aria-live="polite"></p>
+          <button type="submit" class="btn-submit">Submit</button>
         </div>
-        <div class="form-submit-row"><button type="button" class="btn-submit" onclick="handleSubmit(this)">Submit</button></div>
-      </div>
+      </form>
     </section>
 
   </main>
@@ -1389,36 +1421,65 @@
     showPage(internalPages.indexOf(path) !== -1 ? path : 'home', false);
   })();
 
-  function handleSubmit(btn) {
-    var form = document.querySelector('.contact-form');
-    var inputs = form.querySelectorAll('[required]');
-    for (var i = 0; i < inputs.length; i++) {
-      if (!inputs[i].value.trim()) { inputs[i].focus(); return; }
+  // Contact form: inline validation, then send to Formspree with clear feedback
+  (function() {
+    var form = document.getElementById('contact-form');
+    if (!form) return;
+    var status = document.getElementById('cf-status');
+    var btn = form.querySelector('.btn-submit');
+    var emailRe = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    function messageFor(el) {
+      var v = el.value.trim();
+      if (!v) return 'Please fill this in.';
+      if (el.type === 'email' && !emailRe.test(v)) return 'That email address doesn\u2019t look right.';
+      return '';
     }
-    btn.disabled = true;
-    btn.textContent = 'Sending...';
-    var data = new FormData();
-    form.querySelectorAll('input[name], textarea[name]').forEach(function(el) {
-      data.append(el.name, el.value);
+    function check(el) {
+      var msg = messageFor(el);
+      var err = document.getElementById(el.id + '-err');
+      el.setAttribute('aria-invalid', msg ? 'true' : 'false');
+      if (err) err.textContent = msg;
+      return !msg;
+    }
+    form.querySelectorAll('[required]').forEach(function(el) {
+      el.addEventListener('blur', function() { if (el.value) check(el); });
+      el.addEventListener('input', function() { if (el.getAttribute('aria-invalid') === 'true') check(el); });
     });
-    fetch('https://formspree.io/f/xpqbvnlj', {
-      method: 'POST',
-      headers: { 'Accept': 'application/json' },
-      body: data
-    }).then(function(r) {
-      if (r.ok) {
-        btn.textContent = 'Sent';
-        form.querySelectorAll('input:not([type=hidden]), textarea').forEach(function(el) { el.value = ''; });
-        setTimeout(function() { btn.textContent = 'Submit'; btn.disabled = false; }, 3000);
-      } else {
-        btn.textContent = 'Error — try again';
-        btn.disabled = false;
+    function setStatus(text, kind) {
+      status.innerHTML = text;
+      status.className = 'form-status' + (kind ? ' is-' + kind : '');
+    }
+    form.addEventListener('submit', function(e) {
+      e.preventDefault();
+      var firstBad = null;
+      form.querySelectorAll('[required]').forEach(function(el) {
+        if (!check(el) && !firstBad) firstBad = el;
+      });
+      if (firstBad) {
+        setStatus('Please check the highlighted fields.', 'error');
+        firstBad.focus();
+        return;
       }
-    }).catch(function() {
-      btn.textContent = 'Error — try again';
-      btn.disabled = false;
+      btn.disabled = true;
+      btn.textContent = 'Sending\u2026';
+      setStatus('', '');
+      fetch(form.action, {
+        method: 'POST',
+        headers: { 'Accept': 'application/json' },
+        body: new FormData(form)
+      }).then(function(r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        form.reset();
+        form.querySelectorAll('[aria-invalid]').forEach(function(el) { el.removeAttribute('aria-invalid'); });
+        setStatus('Thanks, your message was sent. I\u2019ll get back to you soon.', 'success');
+      }).catch(function() {
+        setStatus('Sorry, the message couldn\u2019t be sent. Please try again, or write to <a href="mailto:joseignacio@kempffsele.me">joseignacio@kempffsele.me</a>.', 'error');
+      }).then(function() {
+        btn.disabled = false;
+        btn.textContent = 'Submit';
+      });
     });
-  }
+  })();
 </script>
 <script type="module" src="play.js?v=34"></script>
 </body>

@@ -8,6 +8,9 @@
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png">
   <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+  <!-- The two weights visible on first paint: nav (500) and body (400) -->
+  <link rel="preload" href="/fonts/Sohne-Kraftig.woff2?v=2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/Sohne-Buch.woff2?v=2" as="font" type="font/woff2" crossorigin>
 
   <style>
     /*
@@ -18,42 +21,42 @@
     */
     @font-face {
       font-family: 'Sohne';
-      src: url('fonts/Sohne-Leicht.woff2?v=2') format('woff2');
+      src: url('/fonts/Sohne-Leicht.woff2?v=2') format('woff2');
       font-weight: 300;
       font-style: normal;
       font-display: swap;
     }
     @font-face {
       font-family: 'Sohne';
-      src: url('fonts/Sohne-LeichtKursiv.woff2?v=2') format('woff2');
+      src: url('/fonts/Sohne-LeichtKursiv.woff2?v=2') format('woff2');
       font-weight: 300;
       font-style: italic;
       font-display: swap;
     }
     @font-face {
       font-family: 'Sohne';
-      src: url('fonts/Sohne-Buch.woff2?v=2') format('woff2');
+      src: url('/fonts/Sohne-Buch.woff2?v=2') format('woff2');
       font-weight: 400;
       font-style: normal;
       font-display: swap;
     }
     @font-face {
       font-family: 'Sohne';
-      src: url('fonts/Sohne-BuchKursiv.woff2?v=2') format('woff2');
+      src: url('/fonts/Sohne-BuchKursiv.woff2?v=2') format('woff2');
       font-weight: 400;
       font-style: italic;
       font-display: swap;
     }
     @font-face {
       font-family: 'Sohne';
-      src: url('fonts/Sohne-Kraftig.woff2?v=2') format('woff2');
+      src: url('/fonts/Sohne-Kraftig.woff2?v=2') format('woff2');
       font-weight: 500;
       font-style: normal;
       font-display: swap;
     }
     @font-face {
       font-family: 'Sohne';
-      src: url('fonts/Sohne-KraftigKursiv.woff2?v=2') format('woff2');
+      src: url('/fonts/Sohne-KraftigKursiv.woff2?v=2') format('woff2');
       font-weight: 500;
       font-style: italic;
       font-display: swap;
@@ -549,7 +552,10 @@
       text-align: center;
       white-space: nowrap;
       font-family: inherit;
+      padding: 6px 12px;
+      background: rgba(255, 255, 255, 0.82);
     }
+    .play-info:has(.play-instructions:empty) { background: transparent; }
     .play-slider {
       position: absolute;
       z-index: 1;
@@ -931,7 +937,7 @@
 
     <section class="page" id="bio" aria-label="Bio">
       <div class="bio-grid">
-        <img class="bio-photo" src="assets/photo.jpg" alt="Portrait of José Ignacio Kempff Seleme, in black and white">
+        <img class="bio-photo" src="assets/photo.webp" srcset="assets/photo-480.webp 480w, assets/photo.webp 800w" sizes="(max-width: 540px) 280px, (max-width: 860px) 50vw, 30vw" width="800" height="1200" loading="lazy" decoding="async" alt="Portrait of José Ignacio Kempff Seleme, in black and white">
         <div class="bio-text">
           <p>Born and raised in Santa Cruz de la Sierra, Bolivia, Jos&eacute; Ignacio Kempff Seleme is an architect with Spanish and European architectural licensure, currently working at Foster + Partners in Madrid. He completed his BSc in Foundations of Architecture and his M.Arch at the Madrid School of Architecture (<i>ETSAM</i>) within the <i>Universidad Polit&eacute;cnica de Madrid</i>, complemented by studies at the <i>Technische Universit&auml;t M&uuml;nchen</i> and a postgraduate degree in BIM from the <i>Universitat Polit&egrave;cnica de Catalunya</i>. He then completed the MSc in Architectural Computation at the Bartlett School of Architecture (UCL) in London, where his thesis, <a href="assets/w_scoring-the-sky.pdf" target="_blank" rel="noopener" class="text-link"><i>&ldquo;Scoring the Sky: Zoning, Daylight, and the Design Spaces of Midtown Manhattan&rdquo;</i></a>, was awarded the Alasdair Turner Prize.</p>
           <p>Jos&eacute; Ignacio works at the intersection of architecture and computation, treating computational design tools for the built environment as both method and application across scales. At Foster + Partners he focuses on parametric design and BIM coordination for international projects, from overall geometry to fa&ccedil;ade systems. Before that, he worked on industrial and data-centre buildings at Ingeser and Sener, and in on-site construction at Ensamble Studio, after earlier experience in studios in Bolivia and Germany. He is particularly interested in construction innovation, from BIM to Design for Manufacturing and Assembly (DfMA), and in the tools that support it: he is the author of Mite, an open-source Grasshopper plugin published on Food4Rhino and selected for the XERJ Corpus Hub.</p>
@@ -943,7 +949,7 @@
     <section class="page" id="writings" aria-label="Writings">
 
       <div class="entry">
-        <div class="entry-img"><img src="assets/img-scoring-the-sky-map.webp" alt=""></div>
+        <div class="entry-img"><img src="assets/img-scoring-the-sky-map.webp" alt="" width="480" height="480" loading="lazy" decoding="async"></div>
         <div class="entry-meta">
           <span class="entry-tag">master&rsquo;s thesis</span>
           <div class="entry-title"><strong>Scoring the Sky:</strong> Zoning, Daylight, and the Design Spaces of Midtown Manhattan</div>
@@ -952,7 +958,7 @@
       </div>
 
       <div class="entry">
-        <div class="entry-img"><img src="assets/img-simulated-certainty.webp" alt=""></div>
+        <div class="entry-img"><img src="assets/img-simulated-certainty.webp" alt="" width="480" height="480" loading="lazy" decoding="async"></div>
         <div class="entry-meta">
           <span class="entry-tag">literature review</span>
           <div class="entry-title"><strong>Simulated Certainty:</strong> Architectural Knowledge from Models to Machine Learning Surrogates</div>
@@ -961,7 +967,7 @@
       </div>
 
       <div class="entry">
-        <div class="entry-img"><img src="assets/img-thesis.webp" alt=""></div>
+        <div class="entry-img"><img src="assets/img-thesis.webp" alt="" width="480" height="480" loading="lazy" decoding="async"></div>
         <div class="entry-meta">
           <span class="entry-tag">thesis</span>
           <div class="entry-title"><strong>La arquitectura y su contexto gráfico.</strong> Procesos de digitalización</div>
@@ -970,7 +976,7 @@
       </div>
 
       <div class="entry">
-        <div class="entry-img"><img src="assets/img-neoandina.webp" alt=""></div>
+        <div class="entry-img"><img src="assets/img-neoandina.webp" alt="" width="480" height="480" loading="lazy" decoding="async"></div>
         <div class="entry-meta">
           <span class="entry-tag">article</span>
           <div class="entry-title"><strong>Arquitectura neoandina:</strong> Un debate abierto entre identidad y tradición</div>
@@ -979,7 +985,7 @@
       </div>
 
       <div class="entry">
-        <div class="entry-img"><img src="assets/img-striptease.webp" alt=""></div>
+        <div class="entry-img"><img src="assets/img-striptease.webp" alt="" width="416" height="416" loading="lazy" decoding="async"></div>
         <div class="entry-meta">
           <span class="entry-tag">book review</span>
           <div class="entry-title"><strong>El striptease simbólico:</strong> Espejismos en la capital del entretenimiento</div>

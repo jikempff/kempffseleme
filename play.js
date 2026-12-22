@@ -39,7 +39,7 @@ function forPointer(text) {
     .replace(/move to/g, 'drag to')
     .replace(/x-axis:/g, 'drag sideways:')
     .replace(/y-axis:/g, 'up and down:')
-    .replace(/click or press space/g, 'tap')
+    .replace(/click or (press )?space/g, 'tap')
     .replace(/\bclick/g, 'tap');
 }
 
@@ -110,7 +110,12 @@ function initPlay() {
     // A finger lifting should leave the effect where it was; a mouse leaving resets
     if (e.pointerType === 'mouse') { mouse.x = 0; mouse.y = 0; wake(); }
   });
-  // Keyboard: arrows move the cursor, Enter acts like a click at that spot
+  // Keyboard: arrows move the cursor, Enter acts like a click at that spot. Both
+  // go through real pointer events so every toy hears them the same way.
+  function pointerInit() {
+    var r = canvas.getBoundingClientRect();
+    return { bubbles: true, clientX: r.left + (mouse.x + 1) / 2 * r.width, clientY: r.top + (1 - mouse.y) / 2 * r.height, pointerType: 'mouse', isPrimary: true, button: 0 };
+  }
   canvas.addEventListener('keydown', function(e) {
     var step = e.shiftKey ? 0.2 : 0.06;
     var keys = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, step], ArrowDown: [0, -step] };
@@ -118,11 +123,10 @@ function initPlay() {
       e.preventDefault();
       mouse.x = Math.max(-1, Math.min(1, mouse.x + keys[e.key][0]));
       mouse.y = Math.max(-1, Math.min(1, mouse.y + keys[e.key][1]));
-      wake();
+      canvas.dispatchEvent(new PointerEvent('pointermove', pointerInit()));
     } else if (e.key === 'Enter') {
       e.preventDefault();
-      var r = canvas.getBoundingClientRect();
-      var opts = { bubbles: true, clientX: r.left + (mouse.x + 1) / 2 * r.width, clientY: r.top + (1 - mouse.y) / 2 * r.height, pointerType: 'mouse', isPrimary: true, button: 0 };
+      var opts = pointerInit();
       canvas.dispatchEvent(new PointerEvent('pointerdown', opts));
       canvas.dispatchEvent(new PointerEvent('pointerup', opts));
       canvas.dispatchEvent(new MouseEvent('click', opts));
@@ -174,10 +178,17 @@ var toyInstructions = [
   'move to set the sun and the cut · click to explode'
 ];
 
+// Remove the running toy's listeners and geometry. Also called when leaving the
+// play page, so a toy's key handlers never reach the rest of the site.
+function cleanupToy() {
+  var toy = toys[currentToy];
+  if (toy && toy.cleanup) { toy.cleanup(); toy.cleanup = null; }
+}
+
 function startToy(index) {
   stopLoop();
   lastInput = performance.now();
-  if (toys[currentToy] && toys[currentToy].cleanup) toys[currentToy].cleanup();
+  cleanupToy();
   currentToy = index;
   var nextLabel = document.querySelector('.play-switch-label-next');
   var prevLabel = document.querySelector('.play-switch-label-prev');
@@ -194,12 +205,19 @@ function startToy(index) {
   toys[index]();
 }
 
-window.nextToy = function() {
+// After a mouse click on prev/next, hand focus to the drawing so keys go to the
+// toy. Keyboard users stay on the button and can keep switching.
+function focusAfterClick(e) {
+  if (e && e.detail > 0) canvas.focus({ preventScroll: true });
+}
+window.nextToy = function(e) {
   startToy((currentToy + 1) % toys.length);
+  focusAfterClick(e);
 };
 
-window.prevToy = function() {
+window.prevToy = function(e) {
   startToy((currentToy - 1 + toys.length) % toys.length);
+  focusAfterClick(e);
 };
 
 var GRID_EXTENT = 250;
@@ -1157,6 +1175,8 @@ function createStack() {
 
   var onPointer = function(e) { e.preventDefault(); place(); };
   var onKey = function(e) {
+    // Space on a focused button or field keeps its normal meaning
+    if (e.target.closest && e.target.closest('button, input, textarea, select')) return;
     if (e.code === 'Space' || e.key === ' ') { e.preventDefault(); place(); }
   };
   canvas.addEventListener('pointerdown', onPointer);
@@ -1256,10 +1276,10 @@ function createIsovist() {
   scene.add(vis);
 
   var segs = [], box = { x0: 0, x1: 0, y0: 0, y1: 0 }, M = 30, WALL = 3;
-  var pointer = trackPointer(null, function(st, e) {
-    // A tap moves the eye; a click without movement on desktop makes a new plan
-    if (e.pointerType === 'mouse') generate();
-  });
+  var pointer = trackPointer();
+  // Click or tap for a new plan; a finger drag only moves the eye
+  var onClick = function() { generate(); };
+  canvas.addEventListener('click', onClick);
 
   function bar(x1, y1, x2, y2, thick, group) {
     var len = Math.hypot(x2 - x1, y2 - y1);
@@ -1455,6 +1475,7 @@ function createIsovist() {
 
   createIsovist.cleanup = function() {
     pointer.dispose();
+    canvas.removeEventListener('click', onClick);
     clearTimeout(resizeTimer);
     disposeGroup(plan); disposeGroup(vis);
     scene.clear();
@@ -2010,6 +2031,7 @@ function hookShowPage() {
       setTimeout(openPlay, 0);
     } else {
       stopLoop();
+      cleanupToy();
     }
   };
   // If play page is already active (e.g. page refreshed on /play URL), init now

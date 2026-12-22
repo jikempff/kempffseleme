@@ -273,7 +273,7 @@
       padding: clamp(32px, 4vw, 64px) 0;
       border-bottom: 1px solid #efefef;
     }
-    .entry:first-child { padding-top: 0; }
+    .entry:first-of-type { padding-top: 0; }
     .entry:last-child { border-bottom: none; }
 
     .entry-img {
@@ -738,6 +738,17 @@
       .bio-photo { height: auto; aspect-ratio: 3/4; }
     }
 
+    /* ── Short windows and phones in landscape: scale the sidebar to the height
+       so it is never cut off and stays clear of the play buttons ── */
+    @media (max-height: 720px) and (min-width: 541px) {
+      .sidebar { --nav-size: min(clamp(1.8rem, 3.2vw, 3.8rem), 4.9vh); padding-top: 2vh; padding-bottom: 2vh; }
+      .logo-btn { margin-bottom: 3vh; }
+      .logo-btn svg { width: 9vh; height: 9vh; }
+      .contact-link { margin-top: 2vh; }
+      .social-icons { margin-top: 3vh; }
+      .social-icons svg { width: 16px; height: 16px; }
+    }
+
     /* ── Mobile logo + hamburger (hidden on desktop) ── */
     .mobile-logo {
       display: none;
@@ -891,6 +902,7 @@
   <a class="skip-link" href="#main">Skip to content</a>
 
   <!-- Mobile logo + hamburger -->
+  <header>
   <a class="mobile-logo" href="/" data-page="home" aria-label="kempff/seleme, home">
     <svg viewBox="0 0 566.9 566.9" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
       <polygon points="311.8,332.4 311.8,460.5 255.1,460.5 255.1,106.1 311.8,106.1 311.8,234.2 422.7,170.2 451.1,219.3 340.2,283.3 451.1,347.3 422.7,396.4"/>
@@ -904,6 +916,7 @@
       <rect x="255.1" y="106.25" width="56.7" height="354.4" transform="translate(566.9 0) rotate(90)"/>
     </svg>
   </button>
+  </header>
   <div class="menu-overlay" onclick="closeMenu()"></div>
 
   <!-- Sidebar -->
@@ -953,9 +966,9 @@
   <!-- Content -->
   <main class="content" id="main" tabindex="-1">
 
-    <section class="page active" id="home" aria-label="Home"></section>
+    <section class="page active" id="home" aria-label="Home"><h1 class="sr-only">José I. Kempff Seleme</h1></section>
 
-    <section class="page" id="bio" aria-label="Bio">
+    <section class="page" id="bio" aria-label="Bio"><h1 class="sr-only">Bio</h1>
       <div class="bio-grid">
         <img class="bio-photo" src="assets/photo.webp" srcset="assets/photo-480.webp 480w, assets/photo.webp 800w" sizes="(max-width: 540px) 280px, (max-width: 860px) 50vw, 30vw" width="800" height="1200" loading="lazy" decoding="async" alt="Portrait of José Ignacio Kempff Seleme, in black and white">
         <div class="bio-text">
@@ -966,13 +979,13 @@
       </div>
     </section>
 
-    <section class="page" id="writings" aria-label="Writings">
+    <section class="page" id="writings" aria-label="Writings"><h1 class="sr-only">Writings</h1>
 
       <div class="entry">
         <div class="entry-img"><img src="assets/img-scoring-the-sky-map.webp" alt="" width="480" height="480" loading="lazy" decoding="async"></div>
         <div class="entry-meta">
           <span class="entry-tag">master&rsquo;s thesis</span>
-          <div class="entry-title"><strong>Scoring the Sky:</strong> Zoning, Daylight, and the Design Spaces of Midtown Manhattan</div>
+          <h2 class="entry-title"><strong>Scoring the Sky:</strong> Zoning, Daylight, and the Design Spaces of Midtown Manhattan</h2>
           <div class="entry-actions"><a href="assets/w_scoring-the-sky.pdf" class="btn-read" target="_blank" rel="noopener">Read Now<span class="sr-only">: Scoring the Sky (PDF, 26 MB, opens in a new tab)</span></a><span class="entry-size" aria-hidden="true">pdf · 26 mb</span></div>
         </div>
       </div>
@@ -981,7 +994,7 @@
         <div class="entry-img"><img src="assets/img-simulated-certainty.webp" alt="" width="480" height="480" loading="lazy" decoding="async"></div>
         <div class="entry-meta">
           <span class="entry-tag">literature review</span>
-          <div class="entry-title"><strong>Simulated Certainty:</strong> Architectural Knowledge from Models to Machine Learning Surrogates</div>
+          <h2 class="entry-title"><strong>Simulated Certainty:</strong> Architectural Knowledge from Models to Machine Learning Surrogates</h2>
           <div class="entry-actions"><a href="assets/w_simulated-certainty.pdf" class="btn-read" target="_blank" rel="noopener">Read Now<span class="sr-only">: Simulated Certainty (PDF, 240 KB, opens in a new tab)</span></a><span class="entry-size" aria-hidden="true">pdf · 240 kb</span></div>
         </div>
       </div>
@@ -990,7 +1003,7 @@
         <div class="entry-img"><img src="assets/img-thesis.webp" alt="" width="480" height="480" loading="lazy" decoding="async"></div>
         <div class="entry-meta">
           <span class="entry-tag">thesis</span>
-          <div class="entry-title"><strong>La arquitectura y su contexto gráfico.</strong> Procesos de digitalización</div>
+          <h2 class="entry-title"><strong>La arquitectura y su contexto gráfico.</strong> Procesos de digitalización</h2>
           <div class="entry-actions"><a href="assets/w_thesis.pdf" class="btn-read" target="_blank" rel="noopener">Read Now<span class="sr-only">: La arquitectura y su contexto gráfico (PDF, 9.3 MB, opens in a new tab)</span></a><span class="entry-size" aria-hidden="true">pdf · 9.3 mb</span></div>
         </div>
       </div>
@@ -999,7 +1012,7 @@
         <div class="entry-img"><img src="assets/img-neoandina.webp" alt="" width="480" height="480" loading="lazy" decoding="async"></div>
         <div class="entry-meta">
           <span class="entry-tag">article</span>
-          <div class="entry-title"><strong>Arquitectura neoandina:</strong> Un debate abierto entre identidad y tradición</div>
+          <h2 class="entry-title"><strong>Arquitectura neoandina:</strong> Un debate abierto entre identidad y tradición</h2>
           <div class="entry-actions"><a href="assets/w_neoandina.pdf" class="btn-read" target="_blank" rel="noopener">Read Now<span class="sr-only">: Arquitectura neoandina (PDF, 2.6 MB, opens in a new tab)</span></a><span class="entry-size" aria-hidden="true">pdf · 2.6 mb</span></div>
         </div>
       </div>
@@ -1008,7 +1021,7 @@
         <div class="entry-img"><img src="assets/img-striptease.webp" alt="" width="416" height="416" loading="lazy" decoding="async"></div>
         <div class="entry-meta">
           <span class="entry-tag">book review</span>
-          <div class="entry-title"><strong>El striptease simbólico:</strong> Espejismos en la capital del entretenimiento</div>
+          <h2 class="entry-title"><strong>El striptease simbólico:</strong> Espejismos en la capital del entretenimiento</h2>
           <div class="entry-actions"><a href="assets/w_striptease.pdf" class="btn-read" target="_blank" rel="noopener">Read Now<span class="sr-only">: El striptease simbólico (PDF, 84 KB, opens in a new tab)</span></a><span class="entry-size" aria-hidden="true">pdf · 84 kb</span></div>
         </div>
       </div>
@@ -1019,7 +1032,7 @@
       <div class="cv-page">
 
         <div class="cv-header">
-          <div class="cv-name">jos&eacute; i. kempff seleme</div>
+          <h1 class="cv-name">jos&eacute; i. kempff seleme</h1>
           <div class="cv-contact">
             <a href="mailto:joseignacio@kempffsele.me" class="cv-light-italic">joseignacio@kempffsele.me</a>
           </div>
@@ -1030,7 +1043,7 @@
 
         <!-- Experience -->
         <div class="cv-section">
-          <div class="cv-section-title">experience</div>
+          <h2 class="cv-section-title">experience</h2>
 
           <div class="cv-entry">
             <div class="cv-entry-header">
@@ -1116,7 +1129,7 @@
 
         <!-- Education -->
         <div class="cv-section">
-          <div class="cv-section-title">education</div>
+          <h2 class="cv-section-title">education</h2>
 
           <div class="cv-entry">
             <div class="cv-entry-header">
@@ -1200,7 +1213,7 @@
 
         <!-- Languages -->
         <div class="cv-section">
-          <div class="cv-section-title">languages</div>
+          <h2 class="cv-section-title">languages</h2>
           <ul class="cv-list">
             <li>Spanish (Native)</li>
             <li>English (C1)</li>
@@ -1210,7 +1223,7 @@
 
         <!-- Tools & Programming -->
         <div class="cv-section">
-          <div class="cv-section-title">tools &amp; programming</div>
+          <h2 class="cv-section-title">tools &amp; programming</h2>
           <div class="cv-two-col">
             <div>
               <div class="cv-list-label">Computational Design</div>
@@ -1258,7 +1271,7 @@
 
         <!-- Skills -->
         <div class="cv-section">
-          <div class="cv-section-title">skills</div>
+          <h2 class="cv-section-title">skills</h2>
           <div class="cv-skills">
             <div class="cv-skill"><div class="cv-list-label">Computational design</div><div>Parametric and rule-based design systems; data-driven workflows linking geometry, performance and fabrication across architectural and structural scales.</div></div>
             <div class="cv-skill"><div class="cv-list-label">BIM and digital construction</div><div>Model coordination and quality control from design to construction; translating structural and mechanical calculations into coordinated models.</div></div>
@@ -1271,7 +1284,7 @@
 
         <!-- Recognitions -->
         <div class="cv-section">
-          <div class="cv-section-title">recognitions</div>
+          <h2 class="cv-section-title">recognitions</h2>
           <div class="cv-entry-desc"><ul>
             <li>Alasdair Turner Prize 2025&ndash;26 for the master&rsquo;s thesis at <span class="cv-italic">The Bartlett School of Architecture</span></li>
             <li>Honours in Soil Mechanics at <span class="cv-italic">ETSAM</span> and top marks in three courses at <span class="cv-italic">TUM</span></li>
@@ -1283,7 +1296,7 @@
 
         <!-- Extracurriculars -->
         <div class="cv-section">
-          <div class="cv-section-title">extracurriculars</div>
+          <h2 class="cv-section-title">extracurriculars</h2>
           <div class="cv-entry-desc"><ul>
             <li>Lead Representative of the Bartlett School of Architecture, UCL (2025&ndash;2026)</li>
             <li>Student Representative of the MSc Architectural Computation at UCL (2025&ndash;2026)</li>
@@ -1297,7 +1310,7 @@
 
         <!-- References -->
         <div class="cv-section">
-          <div class="cv-section-title">references</div>
+          <h2 class="cv-section-title">references</h2>
           <div class="cv-refs">
             <div class="cv-ref">Taba Rasti<br><a href="mailto:trasti@fosterandpartners.com" class="cv-light-italic">trasti@fosterandpartners.com</a></div>
           <div class="cv-ref">Martha Tsigkari<br><a href="mailto:m.tsigkari@ucl.ac.uk" class="cv-light-italic">m.tsigkari@ucl.ac.uk</a></div>
@@ -1313,10 +1326,10 @@
       </div>
     </section>
 
-    <section class="page" id="play" aria-label="Play">
+    <section class="page" id="play" aria-label="Play"><h1 class="sr-only">Play</h1>
       <div class="play-container">
         <canvas id="play-canvas" tabindex="0" role="img" aria-label="Interactive drawing. Use the arrow keys or the pointer to play."></canvas>
-        <button class="play-switch play-switch-prev" type="button" onclick="prevToy()">
+        <button class="play-switch play-switch-prev" type="button" onclick="prevToy(event)">
           <span class="sr-only">Previous toy: </span>
           <svg aria-hidden="true" focusable="false" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
           <span class="play-switch-label-prev"></span>
@@ -1325,7 +1338,7 @@
           <div class="play-title" id="play-title" aria-live="polite"></div>
           <div class="play-instructions" id="play-instructions"></div>
         </div>
-        <button class="play-switch play-switch-next" type="button" onclick="nextToy()">
+        <button class="play-switch play-switch-next" type="button" onclick="nextToy(event)">
           <span class="sr-only">Next toy: </span>
           <span class="play-switch-label-next"></span>
           <svg aria-hidden="true" focusable="false" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
@@ -1333,7 +1346,7 @@
       </div>
     </section>
 
-    <section class="page" id="contact" aria-label="Contact">
+    <section class="page" id="contact" aria-label="Contact"><h1 class="sr-only">Contact</h1>
       <form class="contact-form" id="contact-form" action="https://formspree.io/f/xpqbvnlj" method="POST" novalidate>
         <fieldset class="form-group">
           <legend class="form-label">name</legend>
@@ -1532,6 +1545,6 @@
     });
   })();
 </script>
-<script type="module" src="play.js?v=35" onerror="var t=document.getElementById('play-title');if(t)t.textContent='couldn\u2019t load the toys';"></script>
+<script type="module" src="play.js?v=36" onerror="var t=document.getElementById('play-title');if(t)t.textContent='couldn\u2019t load the toys';"></script>
 </body>
 </html>

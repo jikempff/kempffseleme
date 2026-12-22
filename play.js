@@ -1,6 +1,85 @@
-import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js';
+// three.js is fetched only when the play page opens, so other pages stay light
+var THREE_URL = 'https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.min.js';
+var THREE = null, threeLoading = null;
 
 var canvas, renderer, currentToy = 0, animId, mouse = { x: 0, y: 0 };
+
+// Reduced motion: toys still respond to input, but ambient animation parks
+// itself shortly after the last interaction instead of running forever.
+var reduceMotionQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+var lastInput = 0, parkedFrame = null, IDLE_MS = 1500;
+function frame(fn) {
+  if (reduceMotionQuery && reduceMotionQuery.matches && performance.now() - lastInput > IDLE_MS) {
+    parkedFrame = fn;
+    return 0;
+  }
+  return requestAnimationFrame(fn);
+}
+function wake() {
+  lastInput = performance.now();
+  if (parkedFrame) {
+    var fn = parkedFrame;
+    parkedFrame = null;
+    animId = requestAnimationFrame(fn);
+  }
+}
+function stopLoop() {
+  if (animId) cancelAnimationFrame(animId);
+  animId = null;
+  parkedFrame = null;
+}
+
+var isCoarse = function() { return window.matchMedia && window.matchMedia('(pointer: coarse)').matches; };
+// Instructions are written for a mouse; say "tap" and "drag" on touch screens
+function forPointer(text) {
+  if (!isCoarse()) return text;
+  return text
+    .replace(/double-click/g, 'double-tap')
+    .replace(/move cursor to/g, 'drag to')
+    .replace(/move to/g, 'drag to')
+    .replace(/x-axis:/g, 'drag sideways:')
+    .replace(/y-axis:/g, 'up and down:')
+    .replace(/click or (press )?space/g, 'tap')
+    .replace(/\bclick/g, 'tap');
+}
+
+function setPlayState(state, text) {
+  var container = canvas ? canvas.parentElement : document.querySelector('.play-container');
+  if (container) container.setAttribute('data-state', state);
+  if (text != null) {
+    var t = document.getElementById('play-title'), i = document.getElementById('play-instructions');
+    if (t) t.textContent = text;
+    if (i) i.textContent = '';
+  }
+}
+
+function loadThree() {
+  if (THREE) return Promise.resolve(THREE);
+  if (!threeLoading) {
+    threeLoading = import(THREE_URL).then(function(mod) { THREE = mod; return mod; });
+    threeLoading.catch(function() { threeLoading = null; });
+  }
+  return threeLoading;
+}
+
+function openPlay() {
+  if (renderer) { startToy(currentToy); return; }
+  canvas = document.getElementById('play-canvas');
+  if (!canvas) return;
+  setPlayState('loading', 'loading\u2026');
+  loadThree().then(function() {
+    if (!document.getElementById('play').classList.contains('active')) return;
+    try {
+      initPlay();
+      setPlayState('ready');
+    } catch (err) {
+      renderer = null;
+      setPlayState('error', 'this toy box needs WebGL, which isn\u2019t available here');
+    }
+  }, function() {
+    setPlayState('error', 'couldn\u2019t load the toys \u00b7 check your connection and reopen play');
+  });
+}
 var toys = [];
 var sliderEl = null;
 
@@ -11,15 +90,52 @@ function initPlay() {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   resize();
 
-  canvas.addEventListener('mousemove', function(e) {
+  // Pointer events cover mouse, pen and touch: dragging a finger moves the
+  // "cursor" just like a mouse does. touch-action:none (CSS) stops the page
+  // from scrolling or zooming while drawing.
+  function setFromEvent(e) {
     var r = canvas.getBoundingClientRect();
     mouse.x = (e.clientX - r.left) / r.width * 2 - 1;
     mouse.y = -((e.clientY - r.top) / r.height) * 2 + 1;
+    wake();
+  }
+  canvas.addEventListener('pointermove', setFromEvent);
+  canvas.addEventListener('pointerdown', function(e) {
+    setFromEvent(e);
+    if (e.pointerType !== 'mouse' && canvas.setPointerCapture) {
+      try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+    }
   });
-  canvas.addEventListener('mouseleave', function() {
-    mouse.x = 0; mouse.y = 0;
+  canvas.addEventListener('pointerleave', function(e) {
+    // A finger lifting should leave the effect where it was; a mouse leaving resets
+    if (e.pointerType === 'mouse') { mouse.x = 0; mouse.y = 0; wake(); }
   });
-  window.addEventListener('resize', resize);
+  // Keyboard: arrows move the cursor, Enter acts like a click at that spot. Both
+  // go through real pointer events so every toy hears them the same way.
+  function pointerInit() {
+    var r = canvas.getBoundingClientRect();
+    return { bubbles: true, clientX: r.left + (mouse.x + 1) / 2 * r.width, clientY: r.top + (1 - mouse.y) / 2 * r.height, pointerType: 'mouse', isPrimary: true, button: 0 };
+  }
+  canvas.addEventListener('keydown', function(e) {
+    var step = e.shiftKey ? 0.2 : 0.06;
+    var keys = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, step], ArrowDown: [0, -step] };
+    if (keys[e.key]) {
+      e.preventDefault();
+      mouse.x = Math.max(-1, Math.min(1, mouse.x + keys[e.key][0]));
+      mouse.y = Math.max(-1, Math.min(1, mouse.y + keys[e.key][1]));
+      canvas.dispatchEvent(new PointerEvent('pointermove', pointerInit()));
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      var opts = pointerInit();
+      canvas.dispatchEvent(new PointerEvent('pointerdown', opts));
+      canvas.dispatchEvent(new PointerEvent('pointerup', opts));
+      canvas.dispatchEvent(new MouseEvent('click', opts));
+    }
+  });
+  canvas.addEventListener('keyup', wake);
+  window.addEventListener('keydown', wake);
+  window.addEventListener('resize', function() { resize(); wake(); });
+  if (reduceMotionQuery && reduceMotionQuery.addEventListener) reduceMotionQuery.addEventListener('change', wake);
 
   toys = [createBrickWall, createSunCity, createWaveGrid, createRelaxMesh, createLSystem, createSwarm, createStack, createIsovist, createVoronoi, createLife, createSection];
   startToy(0);
@@ -62,9 +178,17 @@ var toyInstructions = [
   'move to set the sun and the cut · click to explode'
 ];
 
+// Remove the running toy's listeners and geometry. Also called when leaving the
+// play page, so a toy's key handlers never reach the rest of the site.
+function cleanupToy() {
+  var toy = toys[currentToy];
+  if (toy && toy.cleanup) { toy.cleanup(); toy.cleanup = null; }
+}
+
 function startToy(index) {
-  if (animId) cancelAnimationFrame(animId);
-  if (toys[currentToy] && toys[currentToy].cleanup) toys[currentToy].cleanup();
+  stopLoop();
+  lastInput = performance.now();
+  cleanupToy();
   currentToy = index;
   var nextLabel = document.querySelector('.play-switch-label-next');
   var prevLabel = document.querySelector('.play-switch-label-prev');
@@ -75,17 +199,25 @@ function startToy(index) {
   if (nextLabel) nextLabel.textContent = toyNames[next];
   if (prevLabel) prevLabel.textContent = toyNames[prev];
   if (titleEl) titleEl.textContent = toyNames[index];
-  if (instrEl) instrEl.textContent = toyInstructions[index];
+  if (instrEl) instrEl.textContent = forPointer(toyInstructions[index]);
+  canvas.setAttribute('aria-label', 'Interactive drawing: ' + toyNames[index] + '. ' + toyInstructions[index] + '. Arrow keys move the cursor, Enter clicks.');
   if (sliderEl) { sliderEl.remove(); sliderEl = null; }
   toys[index]();
 }
 
-window.nextToy = function() {
+// After a mouse click on prev/next, hand focus to the drawing so keys go to the
+// toy. Keyboard users stay on the button and can keep switching.
+function focusAfterClick(e) {
+  if (e && e.detail > 0) canvas.focus({ preventScroll: true });
+}
+window.nextToy = function(e) {
   startToy((currentToy + 1) % toys.length);
+  focusAfterClick(e);
 };
 
-window.prevToy = function() {
+window.prevToy = function(e) {
   startToy((currentToy - 1 + toys.length) % toys.length);
+  focusAfterClick(e);
 };
 
 var GRID_EXTENT = 250;
@@ -136,7 +268,7 @@ function createBrickWall() {
   }
 
   function animate() {
-    animId = requestAnimationFrame(animate);
+    animId = frame(animate);
     var w2 = canvas.clientWidth, h2 = canvas.clientHeight;
     var a2 = w2 / h2;
 
@@ -392,7 +524,7 @@ function createSunCity() {
   var lastAz = -999, lastAl = -999;
 
   function animate() {
-    animId = requestAnimationFrame(animate);
+    animId = frame(animate);
 
     var azimuth = (mouse.x + 1) / 2 * Math.PI;
     var altitude = ((mouse.y + 1) / 2) * (45 * Math.PI / 180) + (45 * Math.PI / 180);
@@ -468,7 +600,7 @@ function createWaveGrid() {
   var time = 0;
 
   function animate() {
-    animId = requestAnimationFrame(animate);
+    animId = frame(animate);
     time += 0.02;
     var mx = (mouse.x * 0.5 + 0.5) * gridN;
     var my = (mouse.y * 0.5 + 0.5) * gridN;
@@ -553,10 +685,11 @@ function createRelaxMesh() {
   sliderEl.max = '100';
   sliderEl.value = '50';
   sliderEl.className = 'play-slider';
-  sliderEl.style.cssText = 'position:absolute;bottom:60px;left:50%;transform:translateX(-50%);width:180px;opacity:0.7;accent-color:#000;z-index:1;';
+  sliderEl.setAttribute('aria-label', 'Load');
   canvas.parentElement.appendChild(sliderEl);
   sliderEl.addEventListener('input', function() {
     load = sliderEl.value / 100;
+    wake();
   });
 
   var stiffness = 0.5;
@@ -599,7 +732,7 @@ function createRelaxMesh() {
   }
 
   function animate() {
-    animId = requestAnimationFrame(animate);
+    animId = frame(animate);
     for (var step = 0; step < 4; step++) simulate();
     updateLines();
 
@@ -713,7 +846,7 @@ function createLSystem() {
   canvas.addEventListener('click', clickHandler);
 
   function animate() {
-    animId = requestAnimationFrame(animate);
+    animId = frame(animate);
     var w2 = canvas.clientWidth, h2 = canvas.clientHeight;
     var a2 = w2 / h2;
     setCamFrustum(cam, frustum, a2);
@@ -782,7 +915,7 @@ function createSwarm() {
   }
 
   function animate() {
-    animId = requestAnimationFrame(animate);
+    animId = frame(animate);
     var w2 = canvas.clientWidth, h2 = canvas.clientHeight;
     var a2 = w2 / h2;
 
@@ -858,7 +991,7 @@ function setCamFrustumTall(cam, baseFrustum, aspect) {
 }
 function setInstructions(text) {
   var el = document.getElementById('play-instructions');
-  if (el) el.textContent = text;
+  if (el) el.textContent = forPointer(text);
 }
 function boxWithEdges(w, h, d, fillMat, lineMat) {
   var geo = new THREE.BoxGeometry(w, h, d);
@@ -1042,6 +1175,8 @@ function createStack() {
 
   var onPointer = function(e) { e.preventDefault(); place(); };
   var onKey = function(e) {
+    // Space on a focused button or field keeps its normal meaning
+    if (e.target.closest && e.target.closest('button, input, textarea, select')) return;
     if (e.code === 'Space' || e.key === ' ') { e.preventDefault(); place(); }
   };
   canvas.addEventListener('pointerdown', onPointer);
@@ -1051,7 +1186,7 @@ function createStack() {
   var last = performance.now();
 
   function animate() {
-    animId = requestAnimationFrame(animate);
+    animId = frame(animate);
     var now = performance.now();
     var dt = Math.min(0.05, (now - last) / 1000);
     last = now;
@@ -1141,10 +1276,10 @@ function createIsovist() {
   scene.add(vis);
 
   var segs = [], box = { x0: 0, x1: 0, y0: 0, y1: 0 }, M = 30, WALL = 3;
-  var pointer = trackPointer(null, function(st, e) {
-    // A tap moves the eye; a click without movement on desktop makes a new plan
-    if (e.pointerType === 'mouse') generate();
-  });
+  var pointer = trackPointer();
+  // Click or tap for a new plan; a finger drag only moves the eye
+  var onClick = function() { generate(); };
+  canvas.addEventListener('click', onClick);
 
   function bar(x1, y1, x2, y2, thick, group) {
     var len = Math.hypot(x2 - x1, y2 - y1);
@@ -1279,7 +1414,7 @@ function createIsovist() {
   scene.add(eyeDot);
 
   function animate() {
-    animId = requestAnimationFrame(animate);
+    animId = frame(animate);
     var w2 = canvas.clientWidth, h2 = canvas.clientHeight, a2 = w2 / h2;
     if (w2 !== lastW || h2 !== lastH) {
       lastW = w2; lastH = h2;
@@ -1340,6 +1475,7 @@ function createIsovist() {
 
   createIsovist.cleanup = function() {
     pointer.dispose();
+    canvas.removeEventListener('click', onClick);
     clearTimeout(resizeTimer);
     disposeGroup(plan); disposeGroup(vis);
     scene.clear();
@@ -1419,7 +1555,7 @@ function createVoronoi() {
   canvas.addEventListener('click', onClick);
 
   function animate() {
-    animId = requestAnimationFrame(animate);
+    animId = frame(animate);
     var w2 = canvas.clientWidth, h2 = canvas.clientHeight;
     var a2 = w2 / h2;
     var af = adaptFrustum(frustum, a2, 'fill');
@@ -1604,7 +1740,7 @@ function createLife() {
   var lastStep = performance.now(), lastText = 0;
 
   function animate() {
-    animId = requestAnimationFrame(animate);
+    animId = frame(animate);
     var now = performance.now();
     if (now - lastStep > STEP_MS) { lastStep = now; step(); }
     var live = draw();
@@ -1831,12 +1967,18 @@ function createSection() {
   var onDbl = function() { build(); };
   canvas.addEventListener('click', onClick);
   canvas.addEventListener('dblclick', onDbl);
-  var pointer = trackPointer();
+  // Double-tap for a new building on touch screens
+  var lastTouchTap = 0;
+  var pointer = trackPointer(null, function(st, e) {
+    if (e.pointerType === 'mouse') return;
+    var now = performance.now();
+    if (now - lastTouchTap < 320) { build(); lastTouchTap = 0; } else lastTouchTap = now;
+  });
 
   var lastText = 0, cutY = (TOP + 40) * K;
 
   function animate() {
-    animId = requestAnimationFrame(animate);
+    animId = frame(animate);
     var px = pointer.moved ? pointer.x : mouse.x, py = pointer.moved ? pointer.y : mouse.y;
     // x: sun from morning to evening; y: plan cut from above the roof down to the ground
     var az = -Math.PI * 0.15 + (px + 1) / 2 * Math.PI * 1.3;
@@ -1884,20 +2026,18 @@ function hookShowPage() {
   var origShowPage = window.showPage;
   if (!origShowPage) return;
   window.showPage = function(id) {
-    origShowPage(id);
+    origShowPage.apply(this, arguments);
     if (id === 'play') {
-      setTimeout(function() {
-        if (!renderer) initPlay();
-        else startToy(currentToy);
-      }, 0);
+      setTimeout(openPlay, 0);
     } else {
-      if (animId) { cancelAnimationFrame(animId); animId = null; }
+      stopLoop();
+      cleanupToy();
     }
   };
   // If play page is already active (e.g. page refreshed on /play URL), init now
   var playPage = document.getElementById('play');
   if (playPage && playPage.classList.contains('active') && !renderer) {
-    setTimeout(function() { initPlay(); }, 0);
+    setTimeout(openPlay, 0);
   }
 }
 if (document.readyState === 'loading') {

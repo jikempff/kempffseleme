@@ -1,12 +1,94 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
   <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="robots" content="noindex">
+  <title>not found · kempff/seleme</title>
   <script>
-    // GitHub Pages SPA redirect: serves index.html for clean URLs like /bio, /play, etc.
-    var path = location.pathname;
-    location.replace('/' + '?p=' + path);
+    // GitHub Pages serves this file for every unknown path. Clean URLs for the
+    // single-page sections (/bio, /cv, /writings, /play, /contact) are handed
+    // back to index.html; anything else gets the not-found page below.
+    (function() {
+      var path = location.pathname.replace(/\/+$/, '').toLowerCase();
+      if (/^\/(bio|cv|writings|play|contact)$/.test(path)) {
+        location.replace('/?p=' + path + location.hash);
+      }
+    })();
   </script>
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+  <style>
+    @font-face {
+      font-family: 'Sohne';
+      src: url('/fonts/Sohne-Buch.woff2?v=2') format('woff2');
+      font-weight: 400; font-style: normal; font-display: swap;
+    }
+    @font-face {
+      font-family: 'Sohne';
+      src: url('/fonts/Sohne-Kraftig.woff2?v=2') format('woff2');
+      font-weight: 500; font-style: normal; font-display: swap;
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root { --bg: #ffffff; --fg: #0a0a0a; --muted: #767676; --nav-size: clamp(1.8rem, 3.2vw, 3.8rem); }
+    html, body { background: var(--bg); color: var(--fg); }
+    body {
+      font-family: 'Sohne', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+      font-size: clamp(17px, 1.3vw, 24px);
+      line-height: 1.6;
+      min-height: 100vh;
+      padding: clamp(24px, 3vw, 36px) clamp(20px, 2.5vw, 32px) clamp(24px, 3vw, 36px) clamp(24px, 3vw, 40px);
+    }
+    .logo { display: inline-block; line-height: 0; margin-bottom: clamp(32px, 3.5vw, 60px); transition: transform 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94); }
+    .logo:hover { transform: scale(0.92); }
+    .logo svg { width: clamp(54px, 5vw, 90px); height: clamp(54px, 5vw, 90px); fill: var(--fg); display: block; }
+    h1 {
+      font-size: var(--nav-size);
+      font-weight: 500;
+      letter-spacing: 0.04em;
+      line-height: 1.22;
+      color: var(--bg);
+      -webkit-text-stroke: 1px var(--fg);
+    }
+    p { margin-top: clamp(16px, 1.8vw, 28px); max-width: 32em; }
+    .path { color: var(--muted); word-break: break-all; }
+    nav { margin-top: clamp(32px, 3.5vw, 60px); display: flex; flex-direction: column; align-items: flex-start; }
+    nav a {
+      font-size: var(--nav-size);
+      font-weight: 500;
+      letter-spacing: 0.04em;
+      line-height: 1.22;
+      padding: 2px 0;
+      color: var(--fg);
+      text-decoration: none;
+      transition: color 0.2s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+    }
+    nav a:hover { color: var(--bg); -webkit-text-stroke: 1px var(--fg); }
+    a:focus-visible { outline: 2px solid var(--fg); outline-offset: 4px; }
+    @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+  </style>
 </head>
-<body></body>
+<body>
+  <header><a class="logo" href="/" aria-label="kempff/seleme, home">
+    <svg viewBox="0 0 566.9 566.9" aria-hidden="true">
+      <polygon points="311.8,332.4 311.8,460.5 255.1,460.5 255.1,106.1 311.8,106.1 311.8,234.2 422.7,170.2 451.1,219.3 340.2,283.3 451.1,347.3 422.7,396.4"/>
+      <rect x="141.7" y="254.9" width="56.7" height="56.7"/>
+    </svg>
+  </a></header>
+  <main>
+    <h1>not found</h1>
+    <p>There&rsquo;s nothing at <span class="path" id="path"></span>. It may have moved; everything lives on the pages below.</p>
+    <nav aria-label="Main">
+      <a href="/">home</a>
+      <a href="/bio">bio</a>
+      <a href="/cv">resume</a>
+      <a href="/writings">writings</a>
+      <a href="/play">play</a>
+      <a href="/contact">contact</a>
+    </nav>
+  </main>
+  <script>document.getElementById('path').textContent = location.pathname;</script>
+</body>
 </html>

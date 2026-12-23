@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#ffffff">
+  <title>midtown envelopes · kempff/seleme</title>
+  <link rel="canonical" href="https://kempffsele.me/midtown/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="kempff/seleme">
+  <meta property="og:title" content="midtown envelopes">
+  <meta property="og:description" content="What zoning allows on every lot in the Special Midtown District, in 3D.">
+  <meta property="og:url" content="https://kempffsele.me/midtown/">
+  <meta property="og:image" content="https://kempffsele.me/midtown/share.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Zoning envelopes in Midtown Manhattan">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+  <script defer src="https://stats.kempffsele.me/script.js" data-website-id="9d7d4732-6556-455f-a46a-ff256104b098" data-domains="kempffsele.me"></script>
+  <meta name="description" content="What zoning allows on every lot in the Special Midtown District, in 3D: the permitted volume, the legal envelope, the building standing there today and the sky each one leaves to the street.">
+  <meta name="author" content="José I. Kempff Seleme">
+  <link rel="preload" href="/fonts/Sohne-Kraftig.woff2?v=2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/Sohne-Buch.woff2?v=2" as="font" type="font/woff2" crossorigin>
+  <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.min.js", "orbit": "https://cdn.jsdelivr.net/npm/three@0.164.1/examples/jsm/controls/OrbitControls.js" } }</script>
+  <style>
+    @font-face { font-family: 'Sohne'; src: url('/fonts/Sohne-Buch.woff2?v=2') format('woff2'); font-weight: 400; font-style: normal; font-display: swap; }
+    @font-face { font-family: 'Sohne'; src: url('/fonts/Sohne-Kraftig.woff2?v=2') format('woff2'); font-weight: 500; font-style: normal; font-display: swap; }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; min-width: 0; }
+    :root { --bg: #ffffff; --fg: #0a0a0a; --muted: #767676; --line: #d8d8d8; --rule: #40e058; }
+    html, body { height: 100%; }
+    body { background: var(--bg); color: var(--fg); font-family: 'Sohne', 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 16px; line-height: 1.5; font-variant-numeric: tabular-nums;
+      display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) clamp(340px, 28vw, 460px); }
+    header { grid-column: 1 / -1; display: flex; align-items: center; gap: 14px; padding: 10px clamp(16px, 2.5vw, 32px); }
+    header a { color: var(--fg); text-decoration: none; transition: color 0.2s ease; }
+    header a:hover { color: var(--muted); }
+    .logo { line-height: 0; padding: 4px 0; transition: transform 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94); }
+    .logo:hover { transform: scale(0.92); }
+    .logo svg { width: 48px; height: 48px; fill: currentColor; display: block; }
+    .back { margin-left: auto; letter-spacing: 0.04em; font-size: 0.9rem; padding: 10px 0; }
+
+    #stage { position: relative; overflow: hidden; }
+    canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+    canvas:active { cursor: grabbing; }
+    #views { position: absolute; left: clamp(16px, 2.5vw, 32px); right: 70px; top: 4px; display: flex; flex-wrap: wrap; margin-left: -8px; }
+    #views button { background: var(--bg); padding: 0 8px; border: none; min-height: 44px; font: 500 1.05rem/1 'Sohne', Helvetica, Arial, sans-serif; letter-spacing: 0.04em; color: var(--fg); cursor: pointer;
+      transition: color 0.2s ease; }
+    #views button:hover { color: var(--muted); }
+    #views button[aria-pressed=true] { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 6px; }
+    #north { position: absolute; right: 16px; top: 4px; width: 44px; height: 44px; background: var(--bg); }
+    #tags { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+    #tags span { position: absolute; left: 0; top: 0; white-space: nowrap; font-size: 0.82rem; line-height: 1.3; text-align: center; background: rgba(255, 255, 255, 0.9); padding: 2px 6px; }
+    #tags .key { font-weight: 500; }
+    #wait { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 24px; background: var(--bg); }
+    #tip { position: absolute; left: clamp(16px, 2.5vw, 32px); bottom: 14px; font-size: 0.85rem; background: var(--bg); padding: 2px 6px; }
+
+    aside { overflow-y: auto; padding: 8px clamp(20px, 2.5vw, 32px) 40px; scrollbar-width: thin; scrollbar-color: #e0e0e0 transparent; }
+    h1 { font-size: clamp(1.8rem, 2.6vw, 3rem); font-weight: 500; letter-spacing: 0.04em; line-height: 1.15; margin-bottom: 18px; }
+    h2 { font-size: 1.15rem; font-weight: 500; letter-spacing: 0.04em; line-height: 1.3; margin: 34px 0 10px; }
+    p { margin-bottom: 10px; }
+    .quiet { color: var(--muted); font-size: 0.88rem; }
+    .seek { display: flex; align-items: center; border-bottom: 1px solid var(--fg); }
+    .seek input { flex: 1; min-height: 44px; background: none; border: none; border-radius: 0; font: 500 1.05rem 'Sohne', Helvetica, Arial, sans-serif; color: var(--fg); -webkit-appearance: none; appearance: none; }
+    .seek input::placeholder { color: var(--muted); font-weight: 400; }
+    .seek button { width: 44px; height: 44px; flex: none; background: none; border: none; font: inherit; font-size: 1.2rem; color: var(--fg); cursor: pointer; }
+    #areas select { width: 100%; min-height: 44px; margin-bottom: 8px; background: none; border: none; border-bottom: 1px solid var(--fg); border-radius: 0; font: 500 1.05rem 'Sohne', Helvetica, Arial, sans-serif; color: var(--fg); cursor: pointer; }
+    #found button, .picks button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; text-align: left; background: none; border: none; border-bottom: 1px solid #efefef; font: inherit; font-size: 0.95rem; color: var(--fg); cursor: pointer; }
+    #found button:hover, .picks button:hover { color: var(--muted); }
+    #found p { margin: 10px 0 0; }
+    #back { min-height: 44px; margin-top: 10px; background: none; border: none; font: 500 0.95rem 'Sohne', Helvetica, Arial, sans-serif; letter-spacing: 0.04em; color: var(--fg); cursor: pointer; }
+    #back:hover { color: var(--muted); }
+    h2.lot { font-size: 1.5rem; margin: 12px 0 6px; }
+    .state { display: flex; align-items: center; gap: 10px; }
+    .sign { display: inline-block; width: 16px; height: 16px; flex: none; border: 1px solid var(--fg); vertical-align: -2px; }
+    .solid { background: var(--rule); }
+    .striped { background: repeating-linear-gradient(135deg, var(--rule) 0 2.5px, var(--bg) 2.5px 5px); }
+    .none { background: repeating-linear-gradient(135deg, var(--fg) 0 1px, var(--bg) 1px 4px); }
+    #card { position: absolute; left: 12px; right: 12px; bottom: 12px; }
+    #card button { display: flex; align-items: center; gap: 12px; width: 100%; max-width: 420px; padding: 10px 14px; text-align: left; background: var(--bg); border: 1px solid var(--fg); font: inherit; font-size: 0.92rem; line-height: 1.35; color: var(--fg); cursor: pointer; }
+    #card button span:last-child { margin-left: auto; font-size: 1.2rem; }
+    #card b, #tip b { font-weight: 500; }
+    #note { position: absolute; left: clamp(16px, 2.5vw, 32px); top: 96px; font-size: 0.9rem; background: var(--bg); padding: 2px 6px; }
+    .big { display: grid; grid-template-columns: 1fr 1.25fr; gap: 16px; margin-top: 22px; font-size: 0.88rem; line-height: 1.4; }
+    .big b { display: block; font-size: 1.4rem; font-weight: 500; line-height: 1.2; white-space: nowrap; margin-bottom: 4px; }
+    .bar { margin-bottom: 12px; font-size: 0.95rem; }
+    .bar div { display: flex; justify-content: space-between; gap: 12px; }
+    .bar b { font-weight: 500; white-space: nowrap; }
+    .bar i { display: block; height: 12px; min-width: 2px; margin-top: 3px; border: 1px solid var(--fg); }
+    i.allow { background: var(--rule); }
+    .bar i.found { background: #00c8ff; }
+    label.k i.rays { background: linear-gradient(90deg, #00c8ff 50%, #ff00af 50%); }
+    .acts { display: flex; flex-wrap: wrap; gap: 0 22px; margin-bottom: 4px; }
+    .acts button { min-height: 44px; background: none; border: none; font: 500 1.05rem 'Sohne', Helvetica, Arial, sans-serif; letter-spacing: 0.04em; color: var(--fg); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 6px; cursor: pointer; transition: color 0.2s ease; }
+    .acts button:hover { color: var(--muted); }
+    i.today { background: var(--fg); }
+    i.legal { background: repeating-linear-gradient(135deg, var(--fg) 0 1px, var(--bg) 1px 6px); }
+    label.k { display: flex; align-items: center; gap: 12px; min-height: 44px; border-bottom: 1px solid #efefef; cursor: pointer; }
+    label.k input { width: 18px; height: 18px; accent-color: var(--fg); flex: none; }
+    label.k i { width: 16px; height: 16px; margin-left: auto; flex: none; border: 1px solid var(--fg); }
+    label.k i.nb { border-color: #c4c4c4; }
+    input[type=range] { width: 100%; height: 44px; accent-color: var(--fg); display: block; }
+    label.k span { color: var(--muted); }
+    label.k .sign { margin-left: auto; }
+    ul { list-style: none; font-size: 0.92rem; }
+    li { padding-left: 1.1em; text-indent: -1.1em; margin-bottom: 8px; }
+    li::before { content: '\2013'; display: inline-block; width: 1.1em; text-indent: 0; }
+    .study { border: 1px solid var(--fg); padding: 10px 12px; font-size: 0.92rem; margin: 22px 0 0; }
+    [hidden] { display: none !important; }
+    a:focus-visible, button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--fg); outline-offset: 3px; }
+    canvas:focus-visible { outline: 2px solid var(--fg); outline-offset: -4px; }
+    .touch { display: none; }
+    @media (pointer: coarse) { .touch { display: inline; } .mouse { display: none; } }
+    @media (max-width: 860px) {
+      html, body { height: auto; }
+      body { display: block; }
+      #stage { height: 64vh; height: 64svh; min-height: 300px; }
+      aside { overflow: visible; padding-top: 24px; }
+    }
+    @media (max-width: 860px) and (orientation: landscape) { #stage { height: 60svh; min-height: 220px; } }
+    @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+  </style>
+</head>
+<body>
+<header>
+  <a class="logo" href="/" aria-label="kempff/seleme, home"><svg viewBox="0 0 566.9 566.9" aria-hidden="true"><polygon points="311.8,332.4 311.8,460.5 255.1,460.5 255.1,106.1 311.8,106.1 311.8,234.2 422.7,170.2 451.1,219.3 340.2,283.3 451.1,347.3 422.7,396.4"/><rect x="141.7" y="254.9" width="56.7" height="56.7"/></svg></a>
+  <a class="back" href="/portfolio/scoring-the-sky"><span aria-hidden="true">&larr;</span> scoring the sky</a>
+</header>
+<main id="stage">
+  <div id="tags" aria-hidden="true"></div>
+  <div id="views" role="group" aria-label="Views"></div>
+  <svg id="north" viewBox="-22 -22 44 44" role="img" aria-label="North arrow"><g id="needle"><path d="M0-19V8M-5-11 0-19 5-11" fill="none" stroke="#0a0a0a" stroke-width="1.5"/><text y="20" text-anchor="middle" font-size="12" font-weight="500" fill="#0a0a0a">N</text></g></svg>
+  <p id="tip" hidden></p>
+  <p id="note" role="status" hidden></p>
+  <div id="card" hidden></div>
+  <div id="wait">loading&hellip;</div>
+</main>
+<aside>
+  <h1 id="name">midtown envelopes</h1>
+  <p id="intro"></p>
+  <div id="areas" hidden><select id="area" aria-label="Area"></select></div>
+  <form id="seek" class="seek" role="search"><input id="q" type="search" autocomplete="off" enterkeyhint="search" placeholder="Find an address" aria-label="Find an address"><button aria-label="Open the first match">&rarr;</button></form>
+  <div id="found"></div>
+  <button id="back" type="button" hidden>&larr; all lots</button>
+  <div id="one" hidden></div>
+  <p id="hint" class="quiet" style="margin-top:10px"><span class="mouse">Click a lot to open it. Drag to turn, right-drag to move, scroll to zoom.</span><span class="touch">Tap a lot to see it. Drag to move, use two fingers to zoom and turn.</span></p>
+  <h2>show</h2>
+  <div id="k-all">
+    <label class="k"><input type="checkbox" id="l-s0" checked>Calculated <span id="n0"></span><i id="g0"></i></label>
+    <label class="k"><input type="checkbox" id="l-s1" checked>Calculated, check the note <span id="n1"></span><i id="g1"></i></label>
+    <label class="k"><input type="checkbox" id="l-s2" checked>Not calculated <span id="n2"></span><i id="g2"></i></label>
+  </div>
+  <label class="k" id="k-far"><input type="checkbox" id="l-far" checked>Allowed floor area, stacked<i class="allow"></i></label>
+  <label class="k" id="k-env"><input type="checkbox" id="l-env">Legal envelope to its top<i class="legal"></i></label>
+  <label class="k"><input type="checkbox" id="l-ex">Building there today<i id="exsign"></i></label>
+  <label class="k" id="k-nb"><input type="checkbox" id="l-nb" checked>Neighbouring buildings<i class="nb"></i></label>
+  <label class="k" id="k-ray" hidden><input type="checkbox" id="l-ray" checked>Sky from the street: open, blocked<i class="rays"></i></label>
+  <label class="k"><input type="checkbox" id="l-m"><span id="unit" style="color:inherit">Metres instead of feet</span></label>
+  <div id="cutbox" hidden><h2><label for="cut">cut at a floor</label></h2><input type="range" id="cut" min="1" step="1"><p id="cutsay"></p></div>
+  <div id="all"></div>
+  <p class="study">This is a study, not zoning advice. The coded rules have not been reviewed line by line yet. The search keeps inside the legal envelope and leaves the lowest five floors as they are, but it does not check tower, core or structure rules.</p>
+  <div id="care"></div>
+</aside>
+<script type="module" src="viewer.js?v=1" onerror="document.getElementById('wait').textContent='couldn\u2019t load the model \u00b7 check your connection and reload'"></script>
+</body>
+</html>

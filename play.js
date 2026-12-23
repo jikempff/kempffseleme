@@ -1268,17 +1268,19 @@ function createIsovist() {
   cam.position.set(0, 0, 500);
   cam.lookAt(0, 0, 0);
 
-  var black = new THREE.MeshBasicMaterial({ color: '#000000' });
-  var thinLine = new THREE.LineBasicMaterial({ color: '#000000' });
+  var black = new THREE.MeshBasicMaterial({ color: '#000000', side: THREE.DoubleSide });
+  // The whole building is hatched; what the eye can see is left as white paper
+  var white = new THREE.MeshBasicMaterial({ color: '#ffffff', side: THREE.DoubleSide });
+  var hatch = drawKit.hatch();
   var plan = new THREE.Group();
   scene.add(plan);
   var vis = new THREE.Group();
   scene.add(vis);
 
-  var segs = [], box = { x0: 0, x1: 0, y0: 0, y1: 0 }, M = 30, WALL = 3;
+  var segs = [], columns = [], box = { x0: 0, x1: 0, y0: 0, y1: 0 }, M = 30, WALL = 3;
   var pointer = trackPointer();
   // Click or tap for a new plan; a finger drag only moves the eye
-  var onClick = function() { generate(); };
+  var onClick = function() { generate(); freeEye(); };
   canvas.addEventListener('click', onClick);
 
   function bar(x1, y1, x2, y2, thick, group) {
@@ -1326,7 +1328,7 @@ function createIsovist() {
     var cw = canvas.clientWidth, ch = canvas.clientHeight, a = cw / ch;
     var af = adaptFrustum(frustum, a, 'fill');
     var u = af * 2 / ch;
-    var left = 24, right = cw - (cw > 760 ? 48 : 24), topPx = cw > 760 ? 48 : 24, bottom = ch - (cw > 760 ? 96 : 120);
+    var left = 24, right = cw - (cw > 760 ? 48 : 24), topPx = cw > 760 ? 48 : 24, bottom = ch - (cw > 760 ? 96 : 140);
     // The sidebar box is wider than its text, so measure the visible links instead
     var links = document.querySelectorAll('.sidebar nav a, .sidebar .social-icons a, .sidebar .logo-btn');
     var textRight = 0;
@@ -1337,7 +1339,7 @@ function createIsovist() {
   }
 
   function generate() {
-    disposeGroup(plan); plan.clear(); segs = []; rooms = [];
+    disposeGroup(plan); plan.clear(); segs = []; rooms = []; columns = [];
     var f = freeArea();
     var fw = f.x1 - f.x0, fh = f.y1 - f.y0;
     M = Math.max(14, Math.min(fw, fh) / 9);
@@ -1346,6 +1348,9 @@ function createIsovist() {
     var cx = (f.x0 + f.x1) / 2, cy = (f.y0 + f.y1) / 2;
     box = { x0: cx - pw / 2, x1: cx + pw / 2, y0: cy - ph / 2, y1: cy + ph / 2, cols: cols, rows: rowsN };
     WALL = Math.max(2, M * 0.11);
+    var floor = new THREE.Mesh(new THREE.PlaneGeometry(pw, ph), hatch);
+    floor.position.set(cx, cy, 0);
+    plan.add(floor);
     wall(0, 0, cols, 0); wall(cols, 0, cols, rowsN); wall(cols, rowsN, 0, rowsN); wall(0, rowsN, 0, 0);
     split(0, 0, cols, rowsN, 4);
     // One column at the centre of each large room, on the grid and clear of walls
@@ -1356,6 +1361,7 @@ function createIsovist() {
       var gx = Math.round((r[0] + r[2]) / 2), gy = Math.round((r[1] + r[3]) / 2);
       var x = box.x0 + gx * M, y = box.y0 + gy * M;
       segs.push([x - c, y - c, x + c, y - c], [x + c, y - c, x + c, y + c], [x + c, y + c, x - c, y + c], [x - c, y + c, x - c, y - c]);
+      columns.push([x, y, c]);
       var col = new THREE.Mesh(new THREE.PlaneGeometry(c * 2, c * 2), black);
       col.position.set(x, y, 1);
       plan.add(col);
@@ -1395,19 +1401,36 @@ function createIsovist() {
     return pts;
   }
 
-  // Is the point inside a wall or column? Then keep the eye where it was
+  // Is the point on a wall or column, dot included? Then keep the eye where it was
   function blocked(x, y) {
+    for (var k = 0; k < columns.length; k++) {
+      var o = columns[k];
+      if (Math.abs(x - o[0]) < o[2] + WALL && Math.abs(y - o[1]) < o[2] + WALL) return true;
+    }
     for (var i = 0; i < segs.length; i++) {
       var s = segs[i], ex = s[2] - s[0], ey = s[3] - s[1];
       var l2 = ex * ex + ey * ey || 1;
       var tt = Math.max(0, Math.min(1, ((x - s[0]) * ex + (y - s[1]) * ey) / l2));
-      if (Math.hypot(x - (s[0] + ex * tt), y - (s[1] + ey * tt)) < WALL) return true;
+      if (Math.hypot(x - (s[0] + ex * tt), y - (s[1] + ey * tt)) < Math.max(WALL * 2, M * 0.14 + WALL / 2)) return true;
     }
     return false;
   }
 
+  // A new plan can put a wall or column on top of the eye: step to the nearest free spot
+  function freeEye() {
+    var m = WALL * 2, x0 = eye.x, y0 = eye.y;
+    for (var r = 0; r < M * 6; r += M * 0.15) {
+      for (var k = 0; k < 16; k++) {
+        var x = Math.max(box.x0 + m, Math.min(box.x1 - m, x0 + Math.cos(k * Math.PI / 8) * r));
+        var y = Math.max(box.y0 + m, Math.min(box.y1 - m, y0 + Math.sin(k * Math.PI / 8) * r));
+        if (!blocked(x, y)) { eye.x = x; eye.y = y; return; }
+      }
+    }
+  }
+
   generate();
   var eye = { x: (box.x0 + box.x1) / 2 + M * 0.5, y: (box.y0 + box.y1) / 2 + M * 0.5 };
+  freeEye();
   var resizeTimer = null, lastW = canvas.clientWidth, lastH = canvas.clientHeight, lastText = 0;
   var eyeDot = new THREE.Mesh(new THREE.CircleGeometry(1, 24), black);
   eyeDot.position.z = 3;
@@ -1419,7 +1442,7 @@ function createIsovist() {
     if (w2 !== lastW || h2 !== lastH) {
       lastW = w2; lastH = h2;
       clearTimeout(resizeTimer);
-      resizeTimer = setTimeout(function() { generate(); eye.x = (box.x0 + box.x1) / 2 + M * 0.5; eye.y = (box.y0 + box.y1) / 2 + M * 0.5; }, 200);
+      resizeTimer = setTimeout(function() { generate(); eye.x = (box.x0 + box.x1) / 2 + M * 0.5; eye.y = (box.y0 + box.y1) / 2 + M * 0.5; freeEye(); wake(); }, 200);
     }
     var af = adaptFrustum(frustum, a2, 'fill');
     var px = pointer.moved ? pointer.x : mouse.x, py = pointer.moved ? pointer.y : mouse.y;
@@ -1431,11 +1454,11 @@ function createIsovist() {
     eyeDot.scale.setScalar(Math.max(3, M * 0.14));
     eyeDot.position.x = eye.x; eyeDot.position.y = eye.y;
 
-    // Draw the visibility polygon as a crisp black outline with rays to its corners
+    // The visible area: white paper over the hatching, with a fine edge
     disposeGroup(vis); vis.clear();
     var pts = isovist(eye.x, eye.y), n = pts.length, area = 0;
-    var line = Math.max(1, WALL * 0.4) / 2;
-    var tris = [], rays = [];
+    var line = af / h2 * 0.75; // half of 1.5 screen pixels
+    var tris = [], fan = [];
     for (var i = 0; i < n; i++) {
       var p = pts[i], q = pts[(i + 1) % n];
       area += (p[0] - eye.x) * (q[1] - eye.y) - (q[0] - eye.x) * (p[1] - eye.y);
@@ -1445,18 +1468,18 @@ function createIsovist() {
         var ax = p[0] - tx, ay = p[1] - ty, bx = q[0] + tx, by = q[1] + ty;
         tris.push(ax + nx, ay + ny, 2, bx + nx, by + ny, 2, bx - nx, by - ny, 2, ax + nx, ay + ny, 2, bx - nx, by - ny, 2, ax - nx, ay - ny, 2);
       }
-      rays.push(eye.x, eye.y, 2, p[0], p[1], 2);
+      fan.push(eye.x, eye.y, 0.5, p[0], p[1], 0.5, q[0], q[1], 0.5);
     }
     var tg = new THREE.BufferGeometry();
     tg.setAttribute('position', new THREE.Float32BufferAttribute(tris, 3));
     var outlineMesh = new THREE.Mesh(tg, black);
     outlineMesh.frustumCulled = false;
     vis.add(outlineMesh);
-    var rg = new THREE.BufferGeometry();
-    rg.setAttribute('position', new THREE.Float32BufferAttribute(rays, 3));
-    var rayLines = new THREE.LineSegments(rg, thinLine);
-    rayLines.frustumCulled = false;
-    vis.add(rayLines);
+    var fg = new THREE.BufferGeometry();
+    fg.setAttribute('position', new THREE.Float32BufferAttribute(fan, 3));
+    var seen = new THREE.Mesh(fg, white);
+    seen.frustumCulled = false;
+    vis.add(seen);
 
     var now = performance.now();
     if (now - lastText > 150) {
@@ -1478,6 +1501,7 @@ function createIsovist() {
     canvas.removeEventListener('click', onClick);
     clearTimeout(resizeTimer);
     disposeGroup(plan); disposeGroup(vis);
+    hatch.dispose(); white.dispose(); black.dispose();
     scene.clear();
   };
 }
@@ -1804,6 +1828,24 @@ var drawKit = {
     };
     m.customProgramCacheKey = function() { return 'ink-hatch'; };
     return m;
+  },
+  // Flat diagonal hatching for 2D drawings: same pen, angle and spacing as the
+  // shaded faces in ink(), without needing any light in the scene
+  hatch: function(opts) {
+    opts = opts || {};
+    drawKit.pixelRatio.value = renderer.getPixelRatio();
+    return new THREE.ShaderMaterial({
+      uniforms: { uSpacing: { value: opts.spacing || 6 }, uPR: drawKit.pixelRatio },
+      vertexShader: 'void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: [
+        'uniform float uSpacing; uniform float uPR;',
+        'void main() {',
+        '  vec2 p = gl_FragCoord.xy / uPR;',
+        '  float a = abs(fract((p.x + p.y) / uSpacing) - 0.5) * 2.0;',
+        '  gl_FragColor = vec4(vec3(smoothstep(0.16, 0.36, a)), 1.0);',
+        '}'
+      ].join('\n')
+    });
   },
   // Back faces drawn solid black: wherever a clipping plane opens a closed solid, the cut reads as poché
   poche: function(clip) {

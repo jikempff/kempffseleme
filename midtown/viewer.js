@@ -4,10 +4,10 @@ import { observers, sky, rays, maker, search, floorArea } from './sky.js?v=2';
 
 const $=i=>document.getElementById(i), V=(x,y,z)=>new THREE.Vector3(x,y,z);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const INK='#0a0a0a', GREY='#c4c4c4', DATA='data/', VER='?v=1';
+const INK='#0a0a0a', GREY='#c4c4c4', DATA='data/', VER='?v=1', PINK='#ff00b1', CYAN='#30d6ff', GREEN='#3de059', ORANGE='#ff8000';
 // A is the area on screen, L its lots, B the buildings around them, cur the open lot (null on the map).
 let AREAS=[], A=null, L=[], B=null, cur=null, cut=null, pick=null, metric=false, tags=[], files={};
-const on=k=>$('l-'+k).checked, tone=d=>A.rules[d.rule||0][1];
+const on=k=>$('l-'+k).checked, HATCH=[INK,GREEN], tone=d=>d.s===1?CYAN:HATCH[d.rule||0];
 
 /* ---------- units: data comes in the area's own unit ---------- */
 const FT=.3048;
@@ -24,6 +24,13 @@ let R;
 try{R=new THREE.WebGLRenderer({antialias:true})}catch(e){$('wait').textContent='this model needs WebGL, which isn\u2019t available here';throw e}
 const el=R.domElement;stage.prepend(el);el.tabIndex=0;el.setAttribute('role','img');
 const S=new THREE.Scene();S.background=new THREE.Color('#ffffff');
+// One sun and no other light: a face is either lit, and stays white, or in shade, and gets the hatch.
+const sun=new THREE.DirectionalLight('#ffffff',3);S.add(sun,sun.target);sun.castShadow=true;
+R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFShadowMap;R.shadowMap.autoUpdate=false;
+const fine=matchMedia('(pointer: coarse)').matches?2048:4096;sun.shadow.mapSize.set(Math.min(fine,R.capabilities.maxTextureSize),Math.min(fine,R.capabilities.maxTextureSize));
+const placeSun=(az,reach)=>{const e=52*Math.PI/180,c=sun.shadow.camera,d=reach*3;
+  sun.position.set(Math.cos(az)*Math.cos(e)*d,Math.sin(az)*Math.cos(e)*d,Math.sin(e)*d);sun.target.position.set(0,0,0);
+  c.left=c.bottom=-reach;c.right=c.top=reach;c.near=1;c.far=d*2;c.updateProjectionMatrix();sun.shadow.bias=-.0008;sun.shadow.normalBias=0;R.shadowMap.needsUpdate=true};
 const ortho=new THREE.OrthographicCamera(-1,1,1,-1,-30000,60000), persp=new THREE.PerspectiveCamera(32,1,10,80000);
 let cam=ortho, half=300;
 [ortho,persp].forEach(c=>c.up.set(0,0,1));
@@ -52,17 +59,24 @@ function lines(list,ox,oy,levels,verticals=true,p=[]){
       if(Math.abs(Math.sin(t))>.3)p.push(b[0]+ox,b[1]+oy,z0,b[0]+ox,b[1]+oy,z1)})}
   return p}
 const mat=(c,o=1)=>new THREE.MeshBasicMaterial({color:c,side:THREE.DoubleSide,transparent:o<1,opacity:o,depthWrite:o===1,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1});
-// Diagonal stripes on white: the sign for "calculated, but read the note".
-const stripes=(c,gap=7,w=.5)=>{const m=mat(c);m.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <dithering_fragment>',
-  `if(mod(gl_FragCoord.x+gl_FragCoord.y,${(gap*R.getPixelRatio()).toFixed(1)})>${(gap*w*R.getPixelRatio()).toFixed(1)})gl_FragColor=vec4(1.);`)};m.customProgramCacheKey=()=>`s${gap}${w}${R.getPixelRatio()}`;return m};
+// White where the sun falls, diagonal pen hatching in shade and in cast shadow.
+const hatched=(c,gap=6)=>{const m=new THREE.MeshLambertMaterial({color:'#ffffff',flatShading:true,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1}),k=new THREE.Color(c).convertLinearToSRGB();
+  m.onBeforeCompile=s=>{s.uniforms.uPen={value:k};s.uniforms.uGap={value:gap};s.uniforms.uPR=PR;
+    s.fragmentShader=s.fragmentShader.replace('void main() {','uniform vec3 uPen; uniform float uGap; uniform float uPR;\nvoid main() {').replace('#include <dithering_fragment>',
+    `float lum=pow(clamp(gl_FragColor.r,0.,1.),2.2);
+     float h=abs(fract((gl_FragCoord.x+gl_FragCoord.y)/uPR/uGap)-.5)*2.;
+     gl_FragColor=vec4(mix(vec3(1.),uPen,(1.-smoothstep(.16,.4,h))*(1.-smoothstep(.12,.2,lum))),1.);`)};
+  m.customProgramCacheKey=()=>'hatched';m.userData.draws=true;return m};
+const PR={value:1};
 const lin=(c,o=1)=>new THREE.LineBasicMaterial({color:c,transparent:o<1,opacity:o});
 const add=(p,m,name='')=>{if(!p.length)return null;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));
-  const x=m.isLineBasicMaterial?new THREE.LineSegments(g,m):new THREE.Mesh(g,m);x.name=name;world.add(x);return x};
+  if(m.userData.draws)g.computeVertexNormals();const x=m.isLineBasicMaterial?new THREE.LineSegments(g,m):new THREE.Mesh(g,m);x.name=name;if(m.userData.draws)x.castShadow=x.receiveShadow=true;world.add(x);return x};
 const free=g=>{g.traverse(o=>{o.geometry&&o.geometry.dispose();o.material&&o.material.dispose()});g.removeFromParent()};
 const clip=(sl,from,to)=>sl.filter(s=>s[0]<to&&s[1]>from).map(s=>[Math.max(s[0],from),Math.min(s[1],to),s[3]]);
 const everyFloor=(a,b)=>{const f=storey(),o=[];for(let z=Math.ceil((a+.01*f)/f)*f;z<=b+.01*f;z+=f)o.push(z);return o};
 const tag=(x,y,z,html,cls='')=>tags.push({p:V(x,y,z),html,cls});
-const fill=d=>d.s===1?stripes(tone(d)):mat(tone(d));
+const fill=(d,gap)=>hatched(tone(d),gap);
+const ground=(reach,c,gap)=>{const x=add([-reach,-reach,-3, reach,-reach,-3, reach,reach,-3, -reach,-reach,-3, reach,reach,-3, -reach,reach,-3],hatched(c,gap));x.castShadow=false;return x};
 
 /* ---------- the map: every lot of the area ---------- */
 let hits=[], mark=null, thin=null;   // thin: the map's ink, lighter when the lots are small on screen
@@ -78,50 +92,67 @@ function buildMap(){
     if(d.s===2){const a=flat.length;solid([[0,1,d.lot]],x,y,flat);own.push([a,flat.length,d]);lines([[0,1,d.lot]],x,y,(a,b)=>[b],false,flatInk);continue}
     const k=d.s+'/'+(d.rule||0),g=group[k]??={d,p:[],own:[]},a=g.p.length;
     solid(d.v,x,y,g.p);g.own.push([a,g.p.length,d]);lines(d.v,x,y,sparse(d),true,ink)}
-  for(const g of Object.values(group))hits.push({m:add(g.p,fill(g.d)),own:g.own});
-  if(flat.length){hits.push({m:add(flat,stripes(INK,5,.3)),own});add(flatInk,lin(INK))}
+  for(const g of Object.values(group))hits.push({m:add(g.p,fill(g.d,4)),own:g.own});
+  if(flat.length){hits.push({m:add(flat,mat(INK)),own});add(flatInk,lin(INK))}
   thin=add(ink,lin(INK,.99))?.material;
   if(B){add(lines(B.lots.filter(small).map(p=>[0,0,p]),0,0,()=>[0],false),lin('#d8d8d8'));
     const vis=new Set(L.filter(shown).map(d=>d.id));
-    if(on('ex'))add(B.buildings.filter(b=>b.on.some(i=>vis.has(i))).reduce((p,b)=>lines([[0,b.h,b.p]],0,0,(a,z)=>[z],true,p),[]),lin('#ff00b0'))}
+    if(on('ex'))add(B.buildings.filter(b=>b.on.some(i=>vis.has(i))).reduce((p,b)=>lines([[0,b.h,b.p]],0,0,(a,z)=>[z],true,p),[]),lin(ORANGE))}
+  ground(9000,'#8a8a8a',4);
   for(const [n,x,y] of A.labels||[])tag(x,y,0,esc(n));
   ring3(pick)}
-// Magenta outline on the lot under the pointer or finger.
+// Pink outline on the lot under the pointer or finger.
 function ring3(d){if(mark){free(mark);mark=null}
   if(d&&!cur){const p=lines(d.s===2?[[0,3,d.lot]]:d.v,d.at[0],d.at[1],(a,b)=>[a+.5,b+.5]),g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));
-    mark=new THREE.LineSegments(g,lin('#ff00b0'));mark.renderOrder=2;mark.material.depthTest=false;S.add(mark)}draw()}
+    mark=new THREE.LineSegments(g,lin(PINK));mark.renderOrder=2;mark.material.depthTest=false;S.add(mark)}draw()}
 
 // River and highway lots run for thousands of feet; leave them off the map.
 const small=p=>{const k=A.unit==='m'?FT:1;return p.every(q=>{const x=q[0].map(a=>a[0]),y=q[0].map(a=>a[1]);return Math.max(...x)-Math.min(...x)<1500*k&&Math.max(...y)-Math.min(...y)<1500*k})};
 
 /* ---------- one lot ---------- */
+// Neighbours stand as solids, except those in front of the lot: they are cut at the ground and read as black plan.
+let around=[], cutKey=null, city=null;
+function context(){
+  if(!cur||!around.length)return;
+  const v=V().subVectors(cam.position,O.target).normalize(),flat=Math.hypot(v.x,v.y)||1,hx=v.x/flat,hy=v.y/flat,se=v.z,ce=flat;
+  const span=p=>{let a=1e9,b=-1e9,c=1e9,e=-1e9;for(const [x,y] of p){const u=-x*hy+y*hx,w=x*hx+y*hy;a=Math.min(a,u);b=Math.max(b,u);c=Math.min(c,w);e=Math.max(e,w)}return[a,b,c,e]};
+  const L0=span(cur.lot.flatMap(p=>p[0])),m=A.unit==='m'?4:12;
+  const gone=around.map(({b,pts})=>{const q=span(pts);return ce>.05&&((q[2]+q[3])/2>L0[3]||q[1]>L0[0]-m&&q[0]<L0[1]+m&&(q[2]+q[3])/2>(L0[2]+L0[3])/2&&b.h*ce-q[2]*se>-L0[3]*se-m)});
+  const k=gone.map(g=>g?1:0).join('');if(k===cutKey)return;cutKey=k;
+  if(city)free(city);city=new THREE.Group();const keep=world;world.add(city);world=city;
+  const [x,y]=cur.at,up=around.filter((_,i)=>!gone[i]).map(a=>a.b),down=around.filter((_,i)=>gone[i]).map(a=>a.b);
+  add(up.reduce((p,b)=>solid([[-2,b.h,b.p]],-x,-y,p),[]),hatched('#6a6a6a'));add(up.reduce((p,b)=>lines([[0,b.h,b.p]],-x,-y,(a,z)=>[z],true,p),[]),lin('#6a6a6a'));
+  add(down.reduce((p,b)=>solid([[-2,-1.5,b.p]],-x,-y,p),[]),mat(INK));
+  world=keep;R.shadowMap.needsUpdate=true}
+
 function buildLot(){
   const d=cur,[x,y]=d.at,M=d.sl?mass():null,to=Math.min(cut*storey(),on('env')&&d.top?1e9:M?M.cap:0),near=A.near;
   const by=(px,py)=>Math.hypot(px-x,py-y)<near;
   add(L.filter(q=>q!==d&&by(...q.at)).reduce((p,q)=>lines([[0,0,q.lot]],q.at[0]-x,q.at[1]-y,()=>[-1],false,p),[]),lin('#d8d8d8'));
   let roof=0;
+  ground(near*2.4,'#8a8a8a');
   if(B){
     add(B.lots.filter(p=>by(...p[0][0][0])).reduce((p,q)=>lines([[0,0,q]],-x,-y,()=>[-1],false,p),[]),lin('#d8d8d8'));
     const nb=B.buildings.filter(b=>!b.on.includes(d.id)&&by(...b.c));
-    if(on('nb')){add(nb.reduce((p,b)=>solid([[-2,-1.5,b.p]],-x,-y,p),[]),mat(INK));add(nb.reduce((p,b)=>lines([[0,b.h,b.p]],-x,-y,(a,z)=>[z],true,p),[]),lin(GREY))}
+    if(on('nb')){around=nb.map(b=>({b,pts:b.p.flatMap(q=>q[0].map(c=>[c[0]-x,c[1]-y]))}));cutKey=null;context()}
     for(const b of B.buildings)if(b.on.includes(d.id)){roof=Math.max(roof,b.h);if(on('ex'))add(lines([[0,b.h,b.p]],-x,-y,(a,z)=>[z]),lin(INK))}}
   if(d.sl){
     const l=clip(M.sl,0,Math.min(to,M.cap));
-    if(on('far')){add(solid(l),fill(d),'far');add(lines(l,0,0,everyFloor),lin(INK));add(lines(l.slice(-1),0,0,(a,b)=>[b],false),lin(INK))}
+    if(on('far')){add(solid(l),hatched(PINK),'far').receiveShadow=false;add(lines(l,0,0,everyFloor),lin(INK));add(lines(l.slice(-1),0,0,(a,b)=>[b],false),lin(INK))}
     if(on('env')&&d.top){const e=clip(d.sl,on('far')&&!alt?d.cap:0,to),k=storey()*5;
-      if(e.length){add(solid(e),mat(tone(d),.1),'env');add(lines(e,0,0,(a,b)=>everyFloor(a,b).filter(z=>Math.abs(z/k-Math.round(z/k))<.01||z===to)),lin(tone(d)))}}
+      if(e.length){add(solid(e),mat(PINK,.05),'env');add(lines(e,0,0,(a,b)=>everyFloor(a,b).filter(z=>Math.abs(z/k-Math.round(z/k))<.01||z===to)),lin(PINK,.6))}}
     for(const s of d.st)tag(s.p[0]+s.o[0]*s.w*.5,s.p[1]+s.o[1]*s.w*.5,0,`${s.n?esc(s.n)+'<br>':''}${s.m?'about ':''}${len(s.w)} wide`);
     if(on('ray')&&d.obs){const o=sky(clip(M.sl,0,M.cap).map(s=>[s[0],s[1],0,s[2]]),d.obs).at,open=[],shut=[],far=300*(A.unit==='m'?FT:1);
       for(const q of rays(clip(M.sl,0,M.cap).map(s=>[s[0],s[1],0,s[2]]),o)){const hit=q.hit<Infinity,c=Math.cos(q.alt),t=hit?q.hit/c:far;(hit?shut:open).push(o.x,o.y,o.z,o.x+q.x*c*t,o.y+q.y*c*t,o.z+Math.sin(q.alt)*t)}
-      add(shut,lin('#ff00af'));add(open,lin('#00c8ff'))}
+      add(shut,lin(PINK));add(open,lin(CYAN))}
     if(on('far'))tag(0,0,Math.min(to,M.cap),to>=M.cap?`${alt?'Same floor area':d.why0?'Envelope is full':'Floor area used up'} at ${len(M.cap)}`:`Cut at ${len(to)}`,'key');
     if(on('env')&&to>M.cap)tag(0,0,Math.min(to,d.top),to>=d.top-2*storey()?`Envelope closes at ${len(d.top)}`:`Cut at ${len(to)}`,'key')}
-  else add(solid([[-1,0,d.lot]]),stripes(INK,5,.3));
+  else add(solid([[-1,0,d.lot]]),mat(PINK,.25));
   add(lines([[0,.5,d.lot]],0,0,()=>[.6],false),lin(INK));
   if(on('ex')&&roof)tag(0,0,roof,`Today ${len(roof)}`);
 }
-function build(){free(world);world=new THREE.Group();S.add(world);tags=[];hits=[];thin=null;
-  cur?buildLot():buildMap();$('tags').innerHTML=tags.map(t=>`<span class="${t.cls}">${t.html}</span>`).join('');draw()}
+function build(){city=null;around=[];free(world);world=new THREE.Group();S.add(world);tags=[];hits=[];thin=null;
+  cur?buildLot():buildMap();R.shadowMap.needsUpdate=true;$('tags').innerHTML=tags.map(t=>`<span class="${t.cls}">${t.html}</span>`).join('');draw()}
 // The open lot's mass: the allowance stacked plainly, or the shape the search found.
 let alt=null, hunt=0;
 const mass=()=>alt||{sl:cur.sl,cap:cur.cap};
@@ -131,7 +162,7 @@ function paint(){
   const w=stage.clientWidth,h=stage.clientHeight,a=w/h;
   ortho.left=-half*a;ortho.right=half*a;ortho.top=half;ortho.bottom=-half;ortho.updateProjectionMatrix();persp.aspect=a;persp.updateProjectionMatrix();
   if(!cur&&thin)thin.opacity=Math.min(1,Math.max(.3,12*R.getPixelRatio()*h/(cam===ortho?2*half/ortho.zoom:2*cam.position.distanceTo(O.target)*Math.tan(16*Math.PI/180))));
-  R.render(S,cam);
+  PR.value=R.getPixelRatio();context();R.render(S,cam);
   const boxes=[];[...$('tags').children].forEach((e,i)=>{const p=tags[i].p.clone().project(cam);let x=(p.x+1)/2*w,y=(1-p.y)/2*h;
     const bw=e.offsetWidth,bh=e.offsetHeight,up=cur&&tags[i].p.z>0;x-=bw/2;y-=up?bh+6:bh/2;
     let out=x<-bw||y<-bh||x>w||y>h;x=Math.min(Math.max(x,4),w-bw-4);if(up)y=Math.max(y,$('views').offsetHeight+6);
@@ -158,7 +189,7 @@ function look(name){
     for(const d of L)for(const z of[0,d.tall||0]){p.set(d.at[0],d.at[1],z);const x=p.dot(rx),y=p.dot(ux);x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}
     t.addScaledVector(rx,(x0+x1)/2).addScaledVector(ux,(y0+y1)/2);half=Math.max((y1-y0)/2*1.12,(x1-x0)/2*1.16/asp);
     if(se>.1)t.addScaledVector(dir,-t.z/se)}
-  O.target.copy(t);ortho.zoom=1;ortho.position.copy(t).addScaledVector(dir,cur?3000:12000);
+  placeSun(a-70*Math.PI/180,cur?A.near*2:5600*(A.unit==='m'?FT:1));O.target.copy(t);ortho.zoom=1;ortho.position.copy(t).addScaledVector(dir,cur?3000:12000);
   persp.position.copy(t).addScaledVector(dir,half/Math.tan(16*Math.PI/180)*1.08);O.update();draw()}
 $('views').innerHTML=Object.keys(VIEWS).map(v=>`<button type="button" data-v="${v}"${VIEWS[v][1]?'':` title="Seen from the ${v.toLowerCase()}"`}>${v.toLowerCase()}</button>`).join('')+'<button type="button" id="pp" aria-pressed="false">perspective</button>';
 $('views').addEventListener('click',e=>{const v=e.target.dataset.v;if(v)look(v);if(e.target.id==='pp'){const go=cam===ortho,dir=V().subVectors(cam.position,O.target).normalize();
@@ -173,14 +204,14 @@ function range(reset){const max=Math.max(1,on('env')&&cur.top?Math.floor(cur.sl[
 const bars=(l,full)=>{l=l.filter(x=>x[1]);const m=full||Math.max(...l.map(x=>x[1]));return l.map(([t,v,s,c])=>`<div class="bar"><div><span>${t}</span><b>${s}</b></div><i class="${c}" style="width:${v/m*100}%"></i></div>`).join('')};
 const say=([k,...a])=>{let s=A.text[k];a.forEach((v,i)=>s=s.replace(`{${i}}`,v));return esc(s)};
 const list=l=>`<ul>${l.map(x=>`<li>${x}</li>`).join('')}</ul>`;
-const SIGN=['solid','striped','none'], WORD=['Calculated','Calculated, check the note','Not calculated'];
+const SIGN=['pen','pen','none'], WORD=['Calculated','Calculated, check the note','Not calculated'];
 const key=(s,c)=>`<i class="sign ${SIGN[s]}" style="--rule:${c}"></i>`;
 const zoning=d=>(d.zone||[]).map(esc).join(' / ');
 function panel(){
-  const d=cur;document.documentElement.style.setProperty('--rule',d?tone(d):A.rules[0][1]);
+  const d=cur;document.documentElement.style.setProperty('--rule',d?PINK:INK);
   $('one').hidden=$('back').hidden=$('k-nb').hidden=$('k-env').hidden=!d;$('all').hidden=$('k-all').hidden=!!d;
   $('k-ray').hidden=!d?.obs;$('cutbox').hidden=$('k-far').hidden=!d||!d.sl;if(d&&!d.top)$('k-env').hidden=true;
-  $('exsign').style.borderColor=d?'':'#ff00b0';
+  $('exsign').style.borderColor=d?'':ORANGE;
   $('l-ex').checked=d?keep.lot:keep.map;
   if(d){
     const over=d.built-d.allow,roof=roofOf(d);
@@ -198,7 +229,7 @@ ${d.obs?'<div id="skybox"></div>':''}
     $('all').innerHTML=(sum.length?`<h2>${num(sum.length)} lots together</h2>`+bars([['Allowed',al,big(al),'allow'],['Built today',bu,big(bu),'today']])+`<p class="quiet">Together ${num(sum.filter(d=>(d.built||0)>d.allow).length)} of these lots already hold more than the coded rules allow. Older rules, merged lots and bonuses can explain that.</p>`:'')
       +(A.picks?.length?`<h2>start with</h2><div class="picks">${A.picks.map(i=>L.find(d=>d.id===i)).filter(Boolean).map(d=>`<button type="button" data-i="${d.id}">${esc(d.name)}</button>`).join('')}</div>`:'')}
   const ft=len(storey());
-  $('care').innerHTML=`<h2>read with care</h2>${list([...(d?(d.info||[]).map(say):A.rules.length>1?[`Colour shows which rules apply: ${[...new Set(L.map(d=>d.rule||0))].sort().map(i=>`${esc(A.rules[i][0])} ${key(0,A.rules[i][1])}`).join(', ')}.`]:[]),
+  $('care').innerHTML=`<h2>read with care</h2>${list([...(d?(d.info||[]).map(say):A.rules.length>1?[`The colour of the hatch shows which rules apply: ${[...new Set(L.map(d=>d.rule||0))].sort().map(i=>`${esc(A.rules[i][0])} ${key(0,HATCH[i])}`).join(', ')}.`]:[]),
     ...(d?[]:['The map joins small steps so that it stays light. Open a lot for the exact shape.']),
     `Every floor is taken as ${ft} high, filled to the envelope from the ground up. The last floor is drawn whole, even when the allowance covers only part of it.`,'No bonuses, air rights, landmark limits or lot mergers are included.','The ground is drawn flat, and today’s buildings are plain extrusions to the main roof height.'])}<p class="quiet">${esc(A.source)}</p>`;
 }
@@ -261,7 +292,7 @@ async function open(id,lot){
   $('area').value=A.id;$('name').textContent=A.name.toLowerCase()+' envelopes';
   L=await file(A.id,'lots');
   if(!L.ready){for(const d of L){d.lot=polys(d.lot);d.v=d.v?.map(s=>[s[0],s[1],polys(s[2])]);d.tall=d.v?.length?d.v[d.v.length-1][1]:0;d.full=d.info?.some(i=>i[0]==='envelope');d.key=' '+plain(d.name)+' '+d.id}L.ready=true}
-  A.counts.forEach((n,i)=>{$('n'+i).textContent=num(n);$('g'+i).className='sign '+SIGN[i];$('g'+i).style.setProperty('--rule',A.rules[0][1])});
+  A.counts.forEach((n,i)=>{$('n'+i).textContent=num(n);$('g'+i).className='sign '+SIGN[i];$('g'+i).style.setProperty('--rule',i===1?CYAN:INK)});
   $('intro').textContent=`What zoning allows on ${num(L.length)} lots in ${A.name}, ${A.city}, against what stands there today.`;
   await go(lot);
   const me=A;file(A.id,'buildings').then(j=>{if(!j.ready){j.buildings=j.buildings.map(([h,on,p])=>{p=polys(p);return{h,on,p,c:p[0]?p[0][0][0]:[1e9,1e9]}});j.lots=j.lots.map(polys).filter(p=>p.length);j.ready=true}

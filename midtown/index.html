@@ -29,7 +29,7 @@
     @font-face { font-family: 'Sohne'; src: url('/fonts/Sohne-Buch.woff2?v=2') format('woff2'); font-weight: 400; font-style: normal; font-display: swap; }
     @font-face { font-family: 'Sohne'; src: url('/fonts/Sohne-Kraftig.woff2?v=2') format('woff2'); font-weight: 500; font-style: normal; font-display: swap; }
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; min-width: 0; }
-    :root { --bg: #ffffff; --fg: #0a0a0a; --muted: #767676; --line: #d8d8d8; --rule: #40e058; }
+    :root { --bg: #ffffff; --fg: #0a0a0a; --muted: #767676; --line: #d8d8d8; --rule: #0a0a0a; }
     html, body { height: 100%; }
     body { background: var(--bg); color: var(--fg); font-family: 'Sohne', 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 16px; line-height: 1.5; font-variant-numeric: tabular-nums;
       display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) clamp(340px, 28vw, 460px); }
@@ -74,9 +74,8 @@
     h2.lot { font-size: 1.5rem; margin: 12px 0 6px; }
     .state { display: flex; align-items: center; gap: 10px; }
     .sign { display: inline-block; width: 16px; height: 16px; flex: none; border: 1px solid var(--fg); vertical-align: -2px; }
-    .solid { background: var(--rule); }
-    .striped { background: repeating-linear-gradient(135deg, var(--rule) 0 2.5px, var(--bg) 2.5px 5px); }
-    .none { background: repeating-linear-gradient(135deg, var(--fg) 0 1px, var(--bg) 1px 4px); }
+    .pen { background: repeating-linear-gradient(135deg, var(--rule) 0 1px, var(--bg) 1px 4px); }
+    .none { background: var(--fg); }
     #card { position: absolute; left: 12px; right: 12px; bottom: 12px; }
     #card button { display: flex; align-items: center; gap: 12px; width: 100%; max-width: 420px; padding: 10px 14px; text-align: left; background: var(--bg); border: 1px solid var(--fg); font: inherit; font-size: 0.92rem; line-height: 1.35; color: var(--fg); cursor: pointer; }
     #card button span:last-child { margin-left: auto; font-size: 1.2rem; }
@@ -88,14 +87,14 @@
     .bar div { display: flex; justify-content: space-between; gap: 12px; }
     .bar b { font-weight: 500; white-space: nowrap; }
     .bar i { display: block; height: 12px; min-width: 2px; margin-top: 3px; border: 1px solid var(--fg); }
-    i.allow { background: var(--rule); }
-    .bar i.found { background: #00c8ff; }
-    label.k i.rays { background: linear-gradient(90deg, #00c8ff 50%, #ff00af 50%); }
+    i.allow { background: repeating-linear-gradient(135deg, #ff00b1 0 1.5px, var(--bg) 1.5px 5px); }
+    .bar i.found { background: #30d6ff; }
+    label.k i.rays { background: linear-gradient(90deg, #30d6ff 50%, #ff00b1 50%); }
     .acts { display: flex; flex-wrap: wrap; gap: 0 22px; margin-bottom: 4px; }
     .acts button { min-height: 44px; background: none; border: none; font: 500 1.05rem 'Sohne', Helvetica, Arial, sans-serif; letter-spacing: 0.04em; color: var(--fg); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 6px; cursor: pointer; transition: color 0.2s ease; }
     .acts button:hover { color: var(--muted); }
     i.today { background: var(--fg); }
-    i.legal { background: repeating-linear-gradient(135deg, var(--fg) 0 1px, var(--bg) 1px 6px); }
+    i.legal { background: var(--bg); border-color: #ff00b1; }
     label.k { display: flex; align-items: center; gap: 12px; min-height: 44px; border-bottom: 1px solid #efefef; cursor: pointer; }
     label.k input { width: 18px; height: 18px; accent-color: var(--fg); flex: none; }
     label.k i { width: 16px; height: 16px; margin-left: auto; flex: none; border: 1px solid var(--fg); }
@@ -162,6 +161,6 @@
   <p class="study">This is a study, not zoning advice. The coded rules have not been reviewed line by line yet. The search keeps inside the legal envelope and leaves the lowest five floors as they are, but it does not check tower, core or structure rules.</p>
   <div id="care"></div>
 </aside>
-<script type="module" src="viewer.js?v=2" onerror="document.getElementById('wait').textContent='couldn\u2019t load the model \u00b7 check your connection and reload'"></script>
+<script type="module" src="viewer.js?v=3" onerror="document.getElementById('wait').textContent='couldn\u2019t load the model \u00b7 check your connection and reload'"></script>
 </body>
 </html>

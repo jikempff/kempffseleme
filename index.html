@@ -342,6 +342,20 @@
     .work-figure a { display: block; }
     .work-figure img { width: 100%; height: auto; display: block; }
     .work-figure figcaption { margin-top: 8px; font-size: clamp(0.72rem, 0.85vw, 1rem); letter-spacing: 0.04em; color: var(--muted); }
+    .tool { margin-bottom: clamp(56px, 7vw, 104px); }
+    .tool h2 { font-size: clamp(1.3rem, 1.9vw, 2.2rem); font-weight: 500; letter-spacing: 0.04em; line-height: 1.25; }
+    .tool-img { display: block; margin-bottom: clamp(16px, 2vw, 28px); }
+    .tool-img img { width: 100%; height: auto; display: block; }
+    .tool-row { display: grid; grid-template-columns: minmax(140px, 1fr) 2.4fr; gap: clamp(12px, 3vw, 48px); }
+    .tool-lead { max-width: 40em; margin-bottom: clamp(40px, 5vw, 72px); }
+    .tool-links { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; }
+    .tool-links .text-link { font-size: clamp(0.88rem, 1vw, 1.1rem); padding: 8px 0; }
+    .tool-links .cv-download { margin-top: 0; }
+    .tool-links { margin-top: clamp(8px, 1vw, 16px); }
+    .rows { border-top: 1px solid var(--line); margin-top: clamp(16px, 2vw, 28px); }
+    .rows > div { display: grid; grid-template-columns: minmax(140px, 1fr) 2.4fr; gap: 4px clamp(12px, 3vw, 48px); padding: clamp(12px, 1.3vw, 20px) 0; border-bottom: 1px solid var(--line); font-size: clamp(0.88rem, 1vw, 1.15rem); line-height: 1.6; }
+    .rows dt { font-weight: 500; }
+    .rows dt span { display: block; font-weight: 400; color: var(--muted); font-size: 0.88em; letter-spacing: 0.04em; }
     .work-next { display: block; margin-top: clamp(40px, 5vw, 72px); padding-top: clamp(20px, 2.4vw, 32px); border-top: 1px solid var(--line); color: var(--fg); text-decoration: none; }
     .work-next-name { font-weight: 500; font-size: clamp(1.1rem, 1.5vw, 1.8rem); transition: color 0.2s ease; }
 
@@ -901,7 +915,7 @@
       .sidebar { padding-top: calc(env(safe-area-inset-top, 0px) + 82px); }
       .content { padding: 22px 20px calc(env(safe-area-inset-bottom, 0px) + 40px); padding-top: calc(env(safe-area-inset-top, 0px) + 82px); }
       .cv-header { margin-top: 24px; }
-      .work-grid, .work-intro { grid-template-columns: 1fr; }
+      .work-grid, .work-intro, .tool-row, .rows > div { grid-template-columns: 1fr; }
       .work-chart text { font-size: 30px; }
       .work-intro { display: flex; flex-direction: column-reverse; }
       .bio-grid { grid-template-columns: 1fr; }
@@ -971,6 +985,7 @@
       <a href="/bio" id="nav-bio" data-page="bio">bio</a>
       <a href="/cv" id="nav-cv" data-page="cv">resume</a>
       <a href="/portfolio" id="nav-portfolio" data-page="portfolio">portfolio</a>
+      <a href="/computation" id="nav-computation" data-page="computation">computation</a>
       <a href="/writings" id="nav-writings" data-page="writings">writings</a>
       <a href="https://andeo.app/" target="_blank" rel="noopener">andeo<span class="sr-only"> (opens in a new tab)</span></a>
       <a href="/mite/">mite</a>
@@ -1296,6 +1311,58 @@
         <figure class="work-figure"><a href="/assets/portfolio/glasshouse-models.webp" target="_blank" rel="noopener"><img src="/assets/portfolio/glasshouse-models-800.webp" srcset="/assets/portfolio/glasshouse-models-800.webp 800w, /assets/portfolio/glasshouse-models.webp 1800w" sizes="(max-width: 860px) 92vw, 55vw" width="1800" height="1796" loading="lazy" decoding="async" alt="glasshouse: glasshouse models"><span class="sr-only"> (full size, opens in a new tab)</span></a><figcaption>Glasshouse models</figcaption></figure>
       </div>
       <a class="work-next" href="/portfolio/super-man" data-page="portfolio/super-man"><span class="work-sub">next project</span><span class="work-next-name">super m.a.n. <span aria-hidden="true">&rarr;</span></span></a>
+    </section>
+
+    <section class="page" id="computation" aria-label="Computation">
+      <h1 class="cv-name">computation</h1>
+      <div class="work-text tool-lead"><p>Parametric and rule-based design systems that link geometry, performance and fabrication. The tools are part of the work: a zoning rule, a timber lath or a view of the sky can shape a design from the start.</p></div>
+
+      <article class="tool">
+        <a class="tool-img" href="/midtown/"><img src="/assets/portfolio/scoring-the-sky-tool-800.webp" srcset="/assets/portfolio/scoring-the-sky-tool-800.webp 800w, /assets/portfolio/scoring-the-sky-tool.webp 1800w" sizes="(max-width: 860px) 92vw, 55vw" width="1800" height="1540" decoding="async" alt="Open Midtown envelopes: a possible tower at 510 Madison Avenue, with open and blocked views of the sky from the street"></a>
+        <div class="tool-row">
+          <h2>midtown envelopes</h2>
+          <div class="work-text"><p>Zoning turned into geometry. The tool shows what the rules allow on 1,428 real lots in Midtown Manhattan, next to the building standing there today. Then it measures the sky left to the street, and a genetic search reshapes the same floor area to give more of it back.</p><p>It grew out of the master’s thesis Scoring the Sky, awarded the Alasdair Turner Prize.</p>
+          <div class="tool-links"><a class="cv-download" href="/midtown/">Open the 3D tool</a><a class="text-link" href="/portfolio/scoring-the-sky" data-page="portfolio/scoring-the-sky">About the thesis</a></div></div>
+        </div>
+      </article>
+
+      <article class="tool">
+        <a class="tool-img" href="/mite/"><img src="/assets/portfolio/computation-mite-800.webp" srcset="/assets/portfolio/computation-mite-800.webp 800w, /assets/portfolio/computation-mite.webp 1800w" sizes="(max-width: 860px) 92vw, 55vw" width="1800" height="1615" loading="lazy" decoding="async" alt="Open Mite: two families of laths crossing on a catenoid"></a>
+        <div class="tool-row">
+          <h2>mite</h2>
+          <div class="work-text"><p>An open-source Grasshopper plugin for gridshells, written in C#. It reads the curvature of a surface, traces the nets that laths can follow, checks how far each lath has to bend and twist, and unrolls the pieces for cutting.</p><p>Mite is published on Food4Rhino and selected for the XERJ Corpus Hub. The same code also runs in the browser.</p>
+          <div class="tool-links"><a class="cv-download" href="/mite/">Try it in the browser</a><a class="text-link" href="https://www.food4rhino.com/en/app/mite-curvature-form-finding-and-gridshell-nets-grasshopper" target="_blank" rel="noopener">Food4Rhino<span class="sr-only"> (opens in a new tab)</span></a><a class="text-link" href="https://github.com/jikempff/Mite" target="_blank" rel="noopener">Source code<span class="sr-only"> (opens in a new tab)</span></a></div></div>
+        </div>
+      </article>
+
+      <article class="tool">
+        <a class="tool-img" href="/portfolio/morphogenetic-midtown" data-page="portfolio/morphogenetic-midtown"><img src="/assets/portfolio/morphogenetic-midtown-generations-800.webp" srcset="/assets/portfolio/morphogenetic-midtown-generations-800.webp 800w, /assets/portfolio/morphogenetic-midtown-generations.webp 2200w" sizes="(max-width: 860px) 92vw, 55vw" width="2200" height="1512" loading="lazy" decoding="async" alt="Morphogenetic Midtown: generated variations"></a>
+        <div class="tool-row">
+          <h2>evolutionary search</h2>
+          <div class="work-text"><p>In Morphogenetic Midtown, the 1916 zoning envelope becomes a genotype of seven genes, from base height and setbacks to tower height and coverage. A genetic algorithm evolves it for daylight on real lots, in a single C# component inside Grasshopper.</p>
+          <div class="tool-links"><a class="text-link" href="/portfolio/morphogenetic-midtown" data-page="portfolio/morphogenetic-midtown">See the project</a></div></div>
+        </div>
+      </article>
+
+      <article class="tool">
+        <h2>bim</h2>
+        <dl class="rows">
+          <div><dt>Foster + Partners <span>Madrid, 2026 – present</span></dt><dd>Parametric design, modelling and BIM coordination for international projects. Parametric tools for design optimisation and detailing, using Rhino, Grasshopper, scripting and Revit.</dd></div>
+          <div><dt>Sener <span>Madrid, 2025</span></dt><dd>Structural BIM for data centres across RIBA stages 2, 3 and 4. Models coordinated through Autodesk Construction Cloud, and new workflows proposed and developed.</dd></div>
+          <div><dt>Ingeser <span>Madrid, 2024</span></dt><dd>Offices, industrial plants and logistics buildings in Revit, with third-party BIM and IFC models reviewed for quality and clashes.</dd></div>
+          <div><dt>UPC <span>Barcelona, 2024</span></dt><dd>Postgraduate in BIM for Modelling, Calculation and Simulation.</dd></div>
+        </dl>
+      </article>
+
+      <article class="tool">
+        <h2>tools</h2>
+        <dl class="rows">
+          <div><dt>Programming</dt><dd>C#, Python</dd></div>
+          <div><dt>Design</dt><dd>Rhinoceros, Grasshopper, Revit, Dynamo</dd></div>
+          <div><dt>Analysis</dt><dd>Karamba, Ladybug, Kangaroo, Robot Structural Analysis, IDEA StatiCa</dd></div>
+          <div><dt>Data and AI</dt><dd>QGIS, ArcGIS, ComfyUI, RhinoMCP, LLMs</dd></div>
+        </dl>
+      </article>
     </section>
 
     <section class="page" id="cv" aria-label="Resume">
@@ -1662,8 +1729,8 @@
 
 <script>
   const projects = {'super-man': 'super m.a.n.', 'scoring-the-sky': 'scoring the sky', 'morphogenetic-midtown': 'morphogenetic midtown', 'iberian-pavilion': 'iberian pavilion + italo-iberian foundation', 'asymptotic-gridshells': 'asymptotic gridshells', 'mnau': 'mnau', 'casas-vivas': 'casas vivas', 'uru-uru': 'uru-uru', 'eixo-atlantico': 'eixo atlántico', 'travesy': 'travesy', 'glasshouse': 'glasshouse'};
-  const internalPages = ['bio', 'portfolio', 'writings', 'play', 'cv', 'contact'];
-  const pageTitles = { home: '', bio: 'bio', cv: 'resume', writings: 'writings', play: 'play', contact: 'contact', portfolio: 'portfolio' };
+  const internalPages = ['bio', 'portfolio', 'computation', 'writings', 'play', 'cv', 'contact'];
+  const pageTitles = { home: '', bio: 'bio', cv: 'resume', writings: 'writings', play: 'play', contact: 'contact', portfolio: 'portfolio', computation: 'computation' };
   Object.keys(projects).forEach(p => { internalPages.push('portfolio/' + p); pageTitles['portfolio/' + p] = projects[p]; });
   const siteTitle = 'kempff/seleme';
 

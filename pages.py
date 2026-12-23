@@ -18,6 +18,7 @@ TEXT = {
     'bio': f'{AUTHOR} is an architect from Santa Cruz de la Sierra, Bolivia, working at Foster + Partners in Madrid, between architecture and computation.',
     'cv': f'Resume of {AUTHOR}, licensed architect at Foster + Partners in Madrid, with an MSc in Architectural Computation from the Bartlett, UCL.',
     'portfolio': f'Projects by {AUTHOR}: museums, pavilions, zoning and daylight in Midtown Manhattan, and asymptotic gridshells.',
+    'computation': f'Computational design by {AUTHOR}: zoning and daylight in 3D, Mite for gridshells in Grasshopper, evolutionary search and BIM.',
     'writings': f'Theses and essays by {AUTHOR} on architecture and computation, to read online.',
     'play': f'Small interactive 3D toys by {AUTHOR}, to play with in the browser.',
     'contact': f'Write to {AUTHOR}, architect in Madrid.',
@@ -82,13 +83,13 @@ def main():
         page = swap(page, f'<meta property="og:url" content="{SITE}">', f'<meta property="og:url" content="{SITE}{pid}">')
         nav = pid.split('/')[0]
         page = swap(page, f'id="nav-{nav}" data-page="{nav}"', f'id="nav-{nav}" data-page="{nav}" aria-current="page"')
-        if work:
-            slug = pid.split('/')[1]
-            picture = f'assets/share/{slug}.jpg'
-            if not os.path.exists(os.path.join(ROOT, picture)):
-                sys.exit(f'missing {picture}')
+        picture = f"assets/share/{pid.split('/')[-1]}.jpg"
+        if os.path.exists(os.path.join(ROOT, picture)):
             page = page.replace(f'{SITE}assets/og-image.png', SITE + picture)
             page = re.sub(r'(<meta property="og:image:alt" content=")[^"]*', lambda x: x[1] + e(title), page)
+        elif work:
+            sys.exit(f'missing {picture}')
+        if work:
             year = re.search(r'<dt>year</dt><dd>(.*?)</dd>', section)
             data = {'@context': 'https://schema.org', '@type': 'CreativeWork', 'name': title, 'url': SITE + pid,
                     'description': text, 'image': SITE + picture,

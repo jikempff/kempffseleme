@@ -343,6 +343,20 @@
     .work-figure a { display: block; }
     .work-figure img { width: 100%; height: auto; display: block; }
     .work-figure figcaption { margin-top: 8px; font-size: clamp(0.72rem, 0.85vw, 1rem); letter-spacing: 0.04em; color: var(--muted); }
+    .tool { margin-bottom: clamp(56px, 7vw, 104px); }
+    .tool h2 { font-size: clamp(1.3rem, 1.9vw, 2.2rem); font-weight: 500; letter-spacing: 0.04em; line-height: 1.25; }
+    .tool-img { display: block; margin-bottom: clamp(16px, 2vw, 28px); }
+    .tool-img img { width: 100%; height: auto; display: block; }
+    .tool-row { display: grid; grid-template-columns: minmax(140px, 1fr) 2.4fr; gap: clamp(12px, 3vw, 48px); }
+    .tool-lead { max-width: 40em; margin-bottom: clamp(40px, 5vw, 72px); }
+    .tool-links { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; }
+    .tool-links .text-link { font-size: clamp(0.88rem, 1vw, 1.1rem); padding: 8px 0; }
+    .tool-links .cv-download { margin-top: 0; }
+    .tool-links { margin-top: clamp(8px, 1vw, 16px); }
+    .rows { border-top: 1px solid var(--line); margin-top: clamp(16px, 2vw, 28px); }
+    .rows > div { display: grid; grid-template-columns: minmax(140px, 1fr) 2.4fr; gap: 4px clamp(12px, 3vw, 48px); padding: clamp(12px, 1.3vw, 20px) 0; border-bottom: 1px solid var(--line); font-size: clamp(0.88rem, 1vw, 1.15rem); line-height: 1.6; }
+    .rows dt { font-weight: 500; }
+    .rows dt span { display: block; font-weight: 400; color: var(--muted); font-size: 0.88em; letter-spacing: 0.04em; }
     .work-next { display: block; margin-top: clamp(40px, 5vw, 72px); padding-top: clamp(20px, 2.4vw, 32px); border-top: 1px solid var(--line); color: var(--fg); text-decoration: none; }
     .work-next-name { font-weight: 500; font-size: clamp(1.1rem, 1.5vw, 1.8rem); transition: color 0.2s ease; }
 
@@ -902,7 +916,7 @@
       .sidebar { padding-top: calc(env(safe-area-inset-top, 0px) + 82px); }
       .content { padding: 22px 20px calc(env(safe-area-inset-bottom, 0px) + 40px); padding-top: calc(env(safe-area-inset-top, 0px) + 82px); }
       .cv-header { margin-top: 24px; }
-      .work-grid, .work-intro { grid-template-columns: 1fr; }
+      .work-grid, .work-intro, .tool-row, .rows > div { grid-template-columns: 1fr; }
       .work-chart text { font-size: 30px; }
       .work-intro { display: flex; flex-direction: column-reverse; }
       .bio-grid { grid-template-columns: 1fr; }
@@ -973,6 +987,7 @@
       <a href="/bio" id="nav-bio" data-page="bio">bio</a>
       <a href="/cv" id="nav-cv" data-page="cv">resume</a>
       <a href="/portfolio" id="nav-portfolio" data-page="portfolio" aria-current="page">portfolio</a>
+      <a href="/computation" id="nav-computation" data-page="computation">computation</a>
       <a href="/writings" id="nav-writings" data-page="writings">writings</a>
       <a href="https://andeo.app/" target="_blank" rel="noopener">andeo<span class="sr-only"> (opens in a new tab)</span></a>
       <a href="/mite/">mite</a>
@@ -1024,8 +1039,8 @@
 
 <script>
   const projects = {'super-man': 'super m.a.n.', 'scoring-the-sky': 'scoring the sky', 'morphogenetic-midtown': 'morphogenetic midtown', 'iberian-pavilion': 'iberian pavilion + italo-iberian foundation', 'asymptotic-gridshells': 'asymptotic gridshells', 'mnau': 'mnau', 'casas-vivas': 'casas vivas', 'uru-uru': 'uru-uru', 'eixo-atlantico': 'eixo atlántico', 'travesy': 'travesy', 'glasshouse': 'glasshouse'};
-  const internalPages = ['bio', 'portfolio', 'writings', 'play', 'cv', 'contact'];
-  const pageTitles = { home: '', bio: 'bio', cv: 'resume', writings: 'writings', play: 'play', contact: 'contact', portfolio: 'portfolio' };
+  const internalPages = ['bio', 'portfolio', 'computation', 'writings', 'play', 'cv', 'contact'];
+  const pageTitles = { home: '', bio: 'bio', cv: 'resume', writings: 'writings', play: 'play', contact: 'contact', portfolio: 'portfolio', computation: 'computation' };
   Object.keys(projects).forEach(p => { internalPages.push('portfolio/' + p); pageTitles['portfolio/' + p] = projects[p]; });
   const siteTitle = 'kempff/seleme';
 

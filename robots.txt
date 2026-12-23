@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://kempffsele.me/sitemap.xml

@@ -317,10 +317,8 @@
     /* ── Portfolio ── */
     .work-grid { list-style: none; display: grid; grid-template-columns: 1fr 1fr; gap: clamp(28px, 3vw, 48px) clamp(16px, 2vw, 32px); margin-bottom: clamp(32px, 4vw, 56px); }
     .work-card { display: block; color: var(--fg); text-decoration: none; }
-    .work-thumb { display: block; aspect-ratio: 4 / 3; overflow: hidden; background: #f6f6f6; margin-bottom: 12px; }
+    .work-thumb { display: block; aspect-ratio: 1; overflow: hidden; background: #f6f6f6; margin-bottom: 12px; }
     .work-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 0.6s cubic-bezier(0.25, 0.46, 0.45, 0.94); }
-    .work-grid .wide { grid-column: 1 / -1; }
-    .work-grid .wide .work-thumb { aspect-ratio: 16 / 9; }
     .work-chart { width: 100%; height: auto; display: block; }
     .work-chart text { font: 400 20px 'Sohne', Helvetica, Arial, sans-serif; fill: #0a0a0a; }
     .work-card:hover img { transform: scale(1.03); }
@@ -1060,68 +1058,68 @@
     <!-- Portfolio: index, then one page per project -->
     <section class="page" id="portfolio" aria-label="Portfolio"><h1 class="sr-only">Portfolio</h1>
       <ul class="work-grid">
-        <li class="wide"><a class="work-card" href="/portfolio/super-man" data-page="portfolio/super-man">
-          <span class="work-thumb"><img src="/assets/portfolio/super-man-view-800.webp" srcset="/assets/portfolio/super-man-view-800.webp 800w, /assets/portfolio/super-man-view.webp 2400w" sizes="(max-width: 860px) 92vw, 55vw" width="2400" height="1350" loading="lazy" decoding="async" alt=""></span>
+        <li><a class="work-card" href="/portfolio/super-man" data-page="portfolio/super-man">
+          <span class="work-thumb"><img src="/assets/portfolio/super-man-cover-600.webp" srcset="/assets/portfolio/super-man-cover-600.webp 600w, /assets/portfolio/super-man-cover.webp 1200w" sizes="(max-width: 540px) 92vw, 28vw" width="1200" height="1200" loading="lazy" decoding="async" alt=""></span>
           <span class="work-name">super m.a.n.</span>
           <span class="work-sub">Madrid · 2022–2023</span>
         </a></li>
         <li><a class="work-card" href="/portfolio/scoring-the-sky" data-page="portfolio/scoring-the-sky">
-          <span class="work-thumb"><img src="/assets/portfolio/scoring-the-sky-envelopes-800.webp" srcset="/assets/portfolio/scoring-the-sky-envelopes-800.webp 800w, /assets/portfolio/scoring-the-sky-envelopes.webp 1800w" sizes="(max-width: 540px) 92vw, 28vw" width="1800" height="1796" loading="lazy" decoding="async" alt=""></span>
+          <span class="work-thumb"><img src="/assets/portfolio/scoring-the-sky-cover-600.webp" srcset="/assets/portfolio/scoring-the-sky-cover-600.webp 600w, /assets/portfolio/scoring-the-sky-cover.webp 1200w" sizes="(max-width: 540px) 92vw, 28vw" width="1200" height="1200" loading="lazy" decoding="async" alt=""></span>
           <span class="work-name">scoring the sky</span>
           <span class="work-sub">New York City · 2026</span>
         </a></li>
         <li><a class="work-card" href="/portfolio/vertical-village" data-page="portfolio/vertical-village">
-          <span class="work-thumb"><img src="/assets/portfolio/vertical-village-elevation-800.webp" srcset="/assets/portfolio/vertical-village-elevation-800.webp 800w, /assets/portfolio/vertical-village-elevation.webp 2300w" sizes="(max-width: 540px) 92vw, 28vw" width="2300" height="1547" loading="lazy" decoding="async" alt=""></span>
+          <span class="work-thumb"><img src="/assets/portfolio/vertical-village-cover-600.webp" srcset="/assets/portfolio/vertical-village-cover-600.webp 600w, /assets/portfolio/vertical-village-cover.webp 1200w" sizes="(max-width: 540px) 92vw, 28vw" width="1200" height="1200" loading="lazy" decoding="async" alt=""></span>
           <span class="work-name">vertical village</span>
           <span class="work-sub">Munich · 2021</span>
         </a></li>
         <li><a class="work-card" href="/portfolio/morphogenetic-midtown" data-page="portfolio/morphogenetic-midtown">
-          <span class="work-thumb"><img src="/assets/portfolio/morphogenetic-midtown-score-800.webp" srcset="/assets/portfolio/morphogenetic-midtown-score-800.webp 800w, /assets/portfolio/morphogenetic-midtown-score.webp 2000w" sizes="(max-width: 540px) 92vw, 28vw" width="2000" height="1230" loading="lazy" decoding="async" alt=""></span>
+          <span class="work-thumb"><img src="/assets/portfolio/morphogenetic-midtown-cover-600.webp" srcset="/assets/portfolio/morphogenetic-midtown-cover-600.webp 600w, /assets/portfolio/morphogenetic-midtown-cover.webp 1200w" sizes="(max-width: 540px) 92vw, 28vw" width="1200" height="1200" loading="lazy" decoding="async" alt=""></span>
           <span class="work-name">morphogenetic midtown</span>
           <span class="work-sub">New York City · 2026</span>
         </a></li>
         <li><a class="work-card" href="/portfolio/iberian-pavilion" data-page="portfolio/iberian-pavilion">
-          <span class="work-thumb"><img src="/assets/portfolio/iberian-pavilion-street-800.webp" srcset="/assets/portfolio/iberian-pavilion-street-800.webp 800w, /assets/portfolio/iberian-pavilion-street.webp 2300w" sizes="(max-width: 540px) 92vw, 28vw" width="2300" height="1092" loading="lazy" decoding="async" alt=""></span>
+          <span class="work-thumb"><img src="/assets/portfolio/iberian-pavilion-cover-600.webp" srcset="/assets/portfolio/iberian-pavilion-cover-600.webp 600w, /assets/portfolio/iberian-pavilion-cover.webp 1200w" sizes="(max-width: 540px) 92vw, 28vw" width="1200" height="1200" loading="lazy" decoding="async" alt=""></span>
           <span class="work-name">iberian pavilion + italo-iberian foundation</span>
           <span class="work-sub">Venice · 2022</span>
         </a></li>
         <li><a class="work-card" href="/portfolio/asymptotic-gridshells" data-page="portfolio/asymptotic-gridshells">
-          <span class="work-thumb"><img src="/assets/portfolio/asymptotic-gridshells-surface-800.webp" srcset="/assets/portfolio/asymptotic-gridshells-surface-800.webp 800w, /assets/portfolio/asymptotic-gridshells-surface.webp 1800w" sizes="(max-width: 540px) 92vw, 28vw" width="1800" height="1808" loading="lazy" decoding="async" alt=""></span>
+          <span class="work-thumb"><img src="/assets/portfolio/asymptotic-gridshells-cover-600.webp" srcset="/assets/portfolio/asymptotic-gridshells-cover-600.webp 600w, /assets/portfolio/asymptotic-gridshells-cover.webp 1200w" sizes="(max-width: 540px) 92vw, 28vw" width="1200" height="1200" loading="lazy" decoding="async" alt=""></span>
           <span class="work-name">asymptotic gridshells</span>
           <span class="work-sub">2025–2026</span>
         </a></li>
         <li><a class="work-card" href="/portfolio/mnau" data-page="portfolio/mnau">
-          <span class="work-thumb"><img src="/assets/portfolio/mnau-section-800.webp" srcset="/assets/portfolio/mnau-section-800.webp 800w, /assets/portfolio/mnau-section.webp 2400w" sizes="(max-width: 540px) 92vw, 28vw" width="2400" height="926" loading="lazy" decoding="async" alt=""></span>
+          <span class="work-thumb"><img src="/assets/portfolio/mnau-cover-600.webp" srcset="/assets/portfolio/mnau-cover-600.webp 600w, /assets/portfolio/mnau-cover.webp 1200w" sizes="(max-width: 540px) 92vw, 28vw" width="1200" height="1200" loading="lazy" decoding="async" alt=""></span>
           <span class="work-name">mnau</span>
           <span class="work-sub">Madrid · 2021</span>
         </a></li>
         <li><a class="work-card" href="/portfolio/casas-vivas" data-page="portfolio/casas-vivas">
-          <span class="work-thumb"><img src="/assets/portfolio/casas-vivas-futures-800.webp" srcset="/assets/portfolio/casas-vivas-futures-800.webp 800w, /assets/portfolio/casas-vivas-futures.webp 1700w" sizes="(max-width: 540px) 92vw, 28vw" width="1700" height="1880" loading="lazy" decoding="async" alt=""></span>
+          <span class="work-thumb"><img src="/assets/portfolio/casas-vivas-cover-600.webp" srcset="/assets/portfolio/casas-vivas-cover-600.webp 600w, /assets/portfolio/casas-vivas-cover.webp 1200w" sizes="(max-width: 540px) 92vw, 28vw" width="1200" height="1200" loading="lazy" decoding="async" alt=""></span>
           <span class="work-name">casas vivas</span>
           <span class="work-sub">San Rafael, Mendoza · 2021</span>
         </a></li>
         <li><a class="work-card" href="/portfolio/el-pardo" data-page="portfolio/el-pardo">
-          <span class="work-thumb"><img src="/assets/portfolio/el-pardo-stair-800.webp" srcset="/assets/portfolio/el-pardo-stair-800.webp 800w, /assets/portfolio/el-pardo-stair.webp 2000w" sizes="(max-width: 540px) 92vw, 28vw" width="2000" height="1497" loading="lazy" decoding="async" alt=""></span>
+          <span class="work-thumb"><img src="/assets/portfolio/el-pardo-cover-600.webp" srcset="/assets/portfolio/el-pardo-cover-600.webp 600w, /assets/portfolio/el-pardo-cover.webp 1200w" sizes="(max-width: 540px) 92vw, 28vw" width="1200" height="1200" loading="lazy" decoding="async" alt=""></span>
           <span class="work-name">el pardo</span>
           <span class="work-sub">Madrid · 2017</span>
         </a></li>
         <li><a class="work-card" href="/portfolio/uru-uru" data-page="portfolio/uru-uru">
-          <span class="work-thumb"><img src="/assets/portfolio/uru-uru-drawings-800.webp" srcset="/assets/portfolio/uru-uru-drawings-800.webp 800w, /assets/portfolio/uru-uru-drawings.webp 2000w" sizes="(max-width: 540px) 92vw, 28vw" width="2000" height="2043" loading="lazy" decoding="async" alt=""></span>
+          <span class="work-thumb"><img src="/assets/portfolio/uru-uru-cover-600.webp" srcset="/assets/portfolio/uru-uru-cover-600.webp 600w, /assets/portfolio/uru-uru-cover.webp 1200w" sizes="(max-width: 540px) 92vw, 28vw" width="1200" height="1200" loading="lazy" decoding="async" alt=""></span>
           <span class="work-name">uru-uru</span>
           <span class="work-sub">Chipaya, Bolivia · 2019</span>
         </a></li>
         <li><a class="work-card" href="/portfolio/eixo-atlantico" data-page="portfolio/eixo-atlantico">
-          <span class="work-thumb"><img src="/assets/portfolio/eixo-atlantico-viana-800.webp" srcset="/assets/portfolio/eixo-atlantico-viana-800.webp 800w, /assets/portfolio/eixo-atlantico-viana.webp 2200w" sizes="(max-width: 540px) 92vw, 28vw" width="2200" height="1509" loading="lazy" decoding="async" alt=""></span>
+          <span class="work-thumb"><img src="/assets/portfolio/eixo-atlantico-cover-600.webp" srcset="/assets/portfolio/eixo-atlantico-cover-600.webp 600w, /assets/portfolio/eixo-atlantico-cover.webp 1200w" sizes="(max-width: 540px) 92vw, 28vw" width="1200" height="1200" loading="lazy" decoding="async" alt=""></span>
           <span class="work-name">eixo atlántico</span>
           <span class="work-sub">Vigo, Viana do Castelo, Matosinhos · 2020</span>
         </a></li>
         <li><a class="work-card" href="/portfolio/travesy" data-page="portfolio/travesy">
-          <span class="work-thumb"><img src="/assets/portfolio/travesy-axonometric-800.webp" srcset="/assets/portfolio/travesy-axonometric-800.webp 800w, /assets/portfolio/travesy-axonometric.webp 1600w" sizes="(max-width: 540px) 92vw, 28vw" width="1600" height="2436" loading="lazy" decoding="async" alt=""></span>
+          <span class="work-thumb"><img src="/assets/portfolio/travesy-cover-600.webp" srcset="/assets/portfolio/travesy-cover-600.webp 600w, /assets/portfolio/travesy-cover.webp 1200w" sizes="(max-width: 540px) 92vw, 28vw" width="1200" height="1200" loading="lazy" decoding="async" alt=""></span>
           <span class="work-name">travesy</span>
           <span class="work-sub">El Pardo, Madrid · 2017</span>
         </a></li>
         <li><a class="work-card" href="/portfolio/glasshouse" data-page="portfolio/glasshouse">
-          <span class="work-thumb"><img src="/assets/portfolio/glasshouse-models-800.webp" srcset="/assets/portfolio/glasshouse-models-800.webp 800w, /assets/portfolio/glasshouse-models.webp 1800w" sizes="(max-width: 540px) 92vw, 28vw" width="1800" height="1796" loading="lazy" decoding="async" alt=""></span>
+          <span class="work-thumb"><img src="/assets/portfolio/glasshouse-cover-600.webp" srcset="/assets/portfolio/glasshouse-cover-600.webp 600w, /assets/portfolio/glasshouse-cover.webp 1200w" sizes="(max-width: 540px) 92vw, 28vw" width="1200" height="1200" loading="lazy" decoding="async" alt=""></span>
           <span class="work-name">glasshouse</span>
           <span class="work-sub">Madrid · 2018</span>
         </a></li>

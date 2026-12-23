@@ -314,6 +314,33 @@
     }
     .btn-read:hover { background: #333; transform: translateY(-1px); }
 
+    /* ── Portfolio ── */
+    .work-grid { list-style: none; display: grid; grid-template-columns: 1fr 1fr; gap: clamp(28px, 3vw, 48px) clamp(16px, 2vw, 32px); margin-bottom: clamp(32px, 4vw, 56px); }
+    .work-card { display: block; color: var(--fg); text-decoration: none; }
+    .work-thumb { display: block; aspect-ratio: 1; overflow: hidden; background: #f6f6f6; margin-bottom: 12px; }
+    .work-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 0.6s cubic-bezier(0.25, 0.46, 0.45, 0.94); }
+    .work-chart { width: 100%; height: auto; display: block; }
+    .work-chart text { font: 400 20px 'Sohne', Helvetica, Arial, sans-serif; fill: #0a0a0a; }
+    .work-card:hover img { transform: scale(1.03); }
+    .work-name { display: block; font-weight: 500; line-height: 1.35; }
+    .work-sub { display: block; font-size: clamp(0.72rem, 0.85vw, 1rem); letter-spacing: 0.04em; color: var(--muted); }
+    .work-back { display: inline-block; color: var(--fg); text-decoration: none; font-size: clamp(0.8rem, 0.95vw, 1.05rem); letter-spacing: 0.04em; margin-bottom: clamp(16px, 2vw, 28px); padding: 4px 0; }
+    .work-back:hover, .work-next:hover .work-next-name { color: var(--muted); }
+    .work-page .cv-name { margin-bottom: clamp(20px, 2.4vw, 36px); }
+    .work-intro { display: grid; grid-template-columns: minmax(140px, 1fr) 2.4fr; gap: clamp(20px, 3vw, 48px); margin-bottom: clamp(32px, 4vw, 56px); }
+    .work-meta { font-size: clamp(0.78rem, 0.9vw, 1rem); line-height: 1.5; }
+    .work-meta div { margin-bottom: 12px; }
+    .work-meta dt { color: var(--muted); letter-spacing: 0.04em; }
+    .work-text p { font-size: clamp(0.92rem, 1.1vw, 1.25rem); line-height: 1.7; margin-bottom: 1em; }
+    .work-figures { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(24px, 3vw, 44px) clamp(12px, 1.5vw, 24px); align-items: start; }
+    .work-figure { grid-column: 1 / -1; min-width: 0; }
+    .work-figure.half { grid-column: auto; }
+    .work-figure a { display: block; }
+    .work-figure img { width: 100%; height: auto; display: block; }
+    .work-figure figcaption { margin-top: 8px; font-size: clamp(0.72rem, 0.85vw, 1rem); letter-spacing: 0.04em; color: var(--muted); }
+    .work-next { display: block; margin-top: clamp(40px, 5vw, 72px); padding-top: clamp(20px, 2.4vw, 32px); border-top: 1px solid #efefef; color: var(--fg); text-decoration: none; }
+    .work-next-name { font-weight: 500; font-size: clamp(1.1rem, 1.5vw, 1.8rem); transition: color 0.2s ease; }
+
     /* ── Contact ── */
     .contact-form { max-width: 100%; }
     .form-group { margin-bottom: clamp(28px, 3vw, 44px); }
@@ -863,6 +890,9 @@
       .sidebar { padding-top: calc(env(safe-area-inset-top, 0px) + 82px); }
       .content { padding: 22px 20px calc(env(safe-area-inset-bottom, 0px) + 40px); padding-top: calc(env(safe-area-inset-top, 0px) + 82px); }
       .cv-header { margin-top: 24px; }
+      .work-grid, .work-intro { grid-template-columns: 1fr; }
+      .work-chart text { font-size: 30px; }
+      .work-intro { display: flex; flex-direction: column-reverse; }
       .bio-grid { grid-template-columns: 1fr; }
       .bio-photo { max-width: 280px; height: auto; aspect-ratio: 3/4; }
       .form-row { grid-template-columns: 1fr; }
@@ -929,7 +959,7 @@
     <nav id="site-nav" aria-label="Main">
       <a href="/bio" id="nav-bio" data-page="bio">bio</a>
       <a href="/cv" id="nav-cv" data-page="cv">resume</a>
-      <a href="/assets/portfolio.pdf" id="nav-portfolio" target="_blank" rel="noopener">portfolio<span class="sr-only"> (PDF, 57&nbsp;MB, opens in a new tab)</span></a>
+      <a href="/portfolio" id="nav-portfolio" data-page="portfolio">portfolio</a>
       <a href="/writings" id="nav-writings" data-page="writings">writings</a>
       <a href="https://andeo.app/" target="_blank" rel="noopener">andeo<span class="sr-only"> (opens in a new tab)</span></a>
       <a href="/mite/">mite</a>
@@ -967,9 +997,9 @@
 
     <section class="page" id="bio" aria-label="Bio"><h1 class="sr-only">Bio</h1>
       <div class="bio-grid">
-        <img class="bio-photo" src="assets/photo.webp" srcset="assets/photo-480.webp 480w, assets/photo.webp 800w" sizes="(max-width: 540px) 280px, (max-width: 860px) 50vw, 30vw" width="800" height="1200" loading="lazy" decoding="async" alt="Portrait of José Ignacio Kempff Seleme, in black and white">
+        <img class="bio-photo" src="/assets/photo.webp" srcset="/assets/photo-480.webp 480w, /assets/photo.webp 800w" sizes="(max-width: 540px) 280px, (max-width: 860px) 50vw, 30vw" width="800" height="1200" loading="lazy" decoding="async" alt="Portrait of José Ignacio Kempff Seleme, in black and white">
         <div class="bio-text">
-          <p>Born and raised in Santa Cruz de la Sierra, Bolivia, Jos&eacute; Ignacio Kempff Seleme is an architect with Spanish and European architectural licensure, currently working at Foster + Partners in Madrid. He completed his BSc in Foundations of Architecture and his M.Arch at the Madrid School of Architecture (<i>ETSAM</i>) within the <i>Universidad Polit&eacute;cnica de Madrid</i>, complemented by studies at the <i>Technische Universit&auml;t M&uuml;nchen</i> and a postgraduate degree in BIM from the <i>Universitat Polit&egrave;cnica de Catalunya</i>. He then completed the MSc in Architectural Computation at the Bartlett School of Architecture (UCL) in London, where his thesis, <a href="assets/w_scoring-the-sky.pdf" target="_blank" rel="noopener" class="text-link"><i>&ldquo;Scoring the Sky: Zoning, Daylight, and the Design Spaces of Midtown Manhattan&rdquo;</i></a>, was awarded the Alasdair Turner Prize.</p>
+          <p>Born and raised in Santa Cruz de la Sierra, Bolivia, Jos&eacute; Ignacio Kempff Seleme is an architect with Spanish and European architectural licensure, currently working at Foster + Partners in Madrid. He completed his BSc in Foundations of Architecture and his M.Arch at the Madrid School of Architecture (<i>ETSAM</i>) within the <i>Universidad Polit&eacute;cnica de Madrid</i>, complemented by studies at the <i>Technische Universit&auml;t M&uuml;nchen</i> and a postgraduate degree in BIM from the <i>Universitat Polit&egrave;cnica de Catalunya</i>. He then completed the MSc in Architectural Computation at the Bartlett School of Architecture (UCL) in London, where his thesis, <a href="/assets/w_scoring-the-sky.pdf" target="_blank" rel="noopener" class="text-link"><i>&ldquo;Scoring the Sky: Zoning, Daylight, and the Design Spaces of Midtown Manhattan&rdquo;</i></a>, was awarded the Alasdair Turner Prize.</p>
           <p>Jos&eacute; Ignacio works at the intersection of architecture and computation, treating computational design tools for the built environment as both method and application across scales. At Foster + Partners he focuses on parametric design and BIM coordination for international projects, from overall geometry to fa&ccedil;ade systems. Before that, he worked on industrial and data-centre buildings at Ingeser and Sener, and in on-site construction at Ensamble Studio, after earlier experience in studios in Bolivia and Germany. He is particularly interested in construction innovation, from BIM to Design for Manufacturing and Assembly (DfMA), and in the tools that support it: he is the author of Mite, an open-source Grasshopper plugin published on Food4Rhino and selected for the XERJ Corpus Hub.</p>
           <p>Committed to teaching, he has mentored over 25 M.Arch students as a computational design specialist at Miautics, and coordinates the AI Simulation module at the MIAWS master (<i>ETSAM</i>, <i>UPM</i>).</p>
         </div>
@@ -979,50 +1009,327 @@
     <section class="page" id="writings" aria-label="Writings"><h1 class="sr-only">Writings</h1>
 
       <div class="entry">
-        <div class="entry-img"><img src="assets/img-scoring-the-sky-map.webp" alt="" width="480" height="480" loading="lazy" decoding="async"></div>
+        <div class="entry-img"><img src="/assets/img-scoring-the-sky-map.webp" alt="" width="480" height="480" loading="lazy" decoding="async"></div>
         <div class="entry-meta">
           <span class="entry-tag">master&rsquo;s thesis</span>
           <h2 class="entry-title"><strong>Scoring the Sky:</strong> Zoning, Daylight, and the Design Spaces of Midtown Manhattan</h2>
-          <a href="assets/w_scoring-the-sky.pdf" class="btn-read" target="_blank" rel="noopener">Read Now<span class="sr-only">: Scoring the Sky (PDF, opens in a new tab)</span></a>
+          <a href="/assets/w_scoring-the-sky.pdf" class="btn-read" target="_blank" rel="noopener">Read Now<span class="sr-only">: Scoring the Sky (PDF, opens in a new tab)</span></a>
         </div>
       </div>
 
       <div class="entry">
-        <div class="entry-img"><img src="assets/img-simulated-certainty.webp" alt="" width="480" height="480" loading="lazy" decoding="async"></div>
+        <div class="entry-img"><img src="/assets/img-simulated-certainty.webp" alt="" width="480" height="480" loading="lazy" decoding="async"></div>
         <div class="entry-meta">
           <span class="entry-tag">literature review</span>
           <h2 class="entry-title"><strong>Simulated Certainty:</strong> Architectural Knowledge from Models to Machine Learning Surrogates</h2>
-          <a href="assets/w_simulated-certainty.pdf" class="btn-read" target="_blank" rel="noopener">Read Now<span class="sr-only">: Simulated Certainty (PDF, opens in a new tab)</span></a>
+          <a href="/assets/w_simulated-certainty.pdf" class="btn-read" target="_blank" rel="noopener">Read Now<span class="sr-only">: Simulated Certainty (PDF, opens in a new tab)</span></a>
         </div>
       </div>
 
       <div class="entry">
-        <div class="entry-img"><img src="assets/img-thesis.webp" alt="" width="480" height="480" loading="lazy" decoding="async"></div>
+        <div class="entry-img"><img src="/assets/img-thesis.webp" alt="" width="480" height="480" loading="lazy" decoding="async"></div>
         <div class="entry-meta">
           <span class="entry-tag">thesis</span>
           <h2 class="entry-title"><strong>La arquitectura y su contexto gráfico.</strong> Procesos de digitalización</h2>
-          <a href="assets/w_thesis.pdf" class="btn-read" target="_blank" rel="noopener">Read Now<span class="sr-only">: La arquitectura y su contexto gráfico (PDF, opens in a new tab)</span></a>
+          <a href="/assets/w_thesis.pdf" class="btn-read" target="_blank" rel="noopener">Read Now<span class="sr-only">: La arquitectura y su contexto gráfico (PDF, opens in a new tab)</span></a>
         </div>
       </div>
 
       <div class="entry">
-        <div class="entry-img"><img src="assets/img-neoandina.webp" alt="" width="480" height="480" loading="lazy" decoding="async"></div>
+        <div class="entry-img"><img src="/assets/img-neoandina.webp" alt="" width="480" height="480" loading="lazy" decoding="async"></div>
         <div class="entry-meta">
           <span class="entry-tag">article</span>
           <h2 class="entry-title"><strong>Arquitectura neoandina:</strong> Un debate abierto entre identidad y tradición</h2>
-          <a href="assets/w_neoandina.pdf" class="btn-read" target="_blank" rel="noopener">Read Now<span class="sr-only">: Arquitectura neoandina (PDF, opens in a new tab)</span></a>
+          <a href="/assets/w_neoandina.pdf" class="btn-read" target="_blank" rel="noopener">Read Now<span class="sr-only">: Arquitectura neoandina (PDF, opens in a new tab)</span></a>
         </div>
       </div>
 
       <div class="entry">
-        <div class="entry-img"><img src="assets/img-striptease.webp" alt="" width="416" height="416" loading="lazy" decoding="async"></div>
+        <div class="entry-img"><img src="/assets/img-striptease.webp" alt="" width="416" height="416" loading="lazy" decoding="async"></div>
         <div class="entry-meta">
           <span class="entry-tag">book review</span>
           <h2 class="entry-title"><strong>El striptease simbólico:</strong> Espejismos en la capital del entretenimiento</h2>
-          <a href="assets/w_striptease.pdf" class="btn-read" target="_blank" rel="noopener">Read Now<span class="sr-only">: El striptease simbólico (PDF, opens in a new tab)</span></a>
+          <a href="/assets/w_striptease.pdf" class="btn-read" target="_blank" rel="noopener">Read Now<span class="sr-only">: El striptease simbólico (PDF, opens in a new tab)</span></a>
         </div>
       </div>
 
+    </section>
+
+    <!-- Portfolio: index, then one page per project -->
+    <section class="page" id="portfolio" aria-label="Portfolio"><h1 class="sr-only">Portfolio</h1>
+      <ul class="work-grid">
+        <li><a class="work-card" href="/portfolio/super-man" data-page="portfolio/super-man">
+          <span class="work-thumb"><img src="/assets/portfolio/super-man-cover-600.webp" srcset="/assets/portfolio/super-man-cover-600.webp 600w, /assets/portfolio/super-man-cover.webp 1200w" sizes="(max-width: 540px) 92vw, 28vw" width="1200" height="1200" loading="lazy" decoding="async" alt=""></span>
+          <span class="work-name">super m.a.n.</span>
+          <span class="work-sub">Madrid · 2022–2023</span>
+        </a></li>
+        <li><a class="work-card" href="/portfolio/scoring-the-sky" data-page="portfolio/scoring-the-sky">
+          <span class="work-thumb"><img src="/assets/portfolio/scoring-the-sky-cover-600.webp" srcset="/assets/portfolio/scoring-the-sky-cover-600.webp 600w, /assets/portfolio/scoring-the-sky-cover.webp 1200w" sizes="(max-width: 540px) 92vw, 28vw" width="1200" height="1200" loading="lazy" decoding="async" alt=""></span>
+          <span class="work-name">scoring the sky</span>
+          <span class="work-sub">New York City · 2026</span>
+        </a></li>
+        <li><a class="work-card" href="/portfolio/vertical-village" data-page="portfolio/vertical-village">
+          <span class="work-thumb"><img src="/assets/portfolio/vertical-village-cover-600.webp" srcset="/assets/portfolio/vertical-village-cover-600.webp 600w, /assets/portfolio/vertical-village-cover.webp 1200w" sizes="(max-width: 540px) 92vw, 28vw" width="1200" height="1200" loading="lazy" decoding="async" alt=""></span>
+          <span class="work-name">vertical village</span>
+          <span class="work-sub">Munich · 2021</span>
+        </a></li>
+        <li><a class="work-card" href="/portfolio/morphogenetic-midtown" data-page="portfolio/morphogenetic-midtown">
+          <span class="work-thumb"><img src="/assets/portfolio/morphogenetic-midtown-cover-600.webp" srcset="/assets/portfolio/morphogenetic-midtown-cover-600.webp 600w, /assets/portfolio/morphogenetic-midtown-cover.webp 1200w" sizes="(max-width: 540px) 92vw, 28vw" width="1200" height="1200" loading="lazy" decoding="async" alt=""></span>
+          <span class="work-name">morphogenetic midtown</span>
+          <span class="work-sub">New York City · 2026</span>
+        </a></li>
+        <li><a class="work-card" href="/portfolio/iberian-pavilion" data-page="portfolio/iberian-pavilion">
+          <span class="work-thumb"><img src="/assets/portfolio/iberian-pavilion-cover-600.webp" srcset="/assets/portfolio/iberian-pavilion-cover-600.webp 600w, /assets/portfolio/iberian-pavilion-cover.webp 1200w" sizes="(max-width: 540px) 92vw, 28vw" width="1200" height="1200" loading="lazy" decoding="async" alt=""></span>
+          <span class="work-name">iberian pavilion + italo-iberian foundation</span>
+          <span class="work-sub">Venice · 2022</span>
+        </a></li>
+        <li><a class="work-card" href="/portfolio/asymptotic-gridshells" data-page="portfolio/asymptotic-gridshells">
+          <span class="work-thumb"><img src="/assets/portfolio/asymptotic-gridshells-cover-600.webp" srcset="/assets/portfolio/asymptotic-gridshells-cover-600.webp 600w, /assets/portfolio/asymptotic-gridshells-cover.webp 1200w" sizes="(max-width: 540px) 92vw, 28vw" width="1200" height="1200" loading="lazy" decoding="async" alt=""></span>
+          <span class="work-name">asymptotic gridshells</span>
+          <span class="work-sub">2025–2026</span>
+        </a></li>
+        <li><a class="work-card" href="/portfolio/mnau" data-page="portfolio/mnau">
+          <span class="work-thumb"><img src="/assets/portfolio/mnau-cover-600.webp" srcset="/assets/portfolio/mnau-cover-600.webp 600w, /assets/portfolio/mnau-cover.webp 1200w" sizes="(max-width: 540px) 92vw, 28vw" width="1200" height="1200" loading="lazy" decoding="async" alt=""></span>
+          <span class="work-name">mnau</span>
+          <span class="work-sub">Madrid · 2021</span>
+        </a></li>
+        <li><a class="work-card" href="/portfolio/casas-vivas" data-page="portfolio/casas-vivas">
+          <span class="work-thumb"><img src="/assets/portfolio/casas-vivas-cover-600.webp" srcset="/assets/portfolio/casas-vivas-cover-600.webp 600w, /assets/portfolio/casas-vivas-cover.webp 1200w" sizes="(max-width: 540px) 92vw, 28vw" width="1200" height="1200" loading="lazy" decoding="async" alt=""></span>
+          <span class="work-name">casas vivas</span>
+          <span class="work-sub">San Rafael, Mendoza · 2021</span>
+        </a></li>
+        <li><a class="work-card" href="/portfolio/el-pardo" data-page="portfolio/el-pardo">
+          <span class="work-thumb"><img src="/assets/portfolio/el-pardo-cover-600.webp" srcset="/assets/portfolio/el-pardo-cover-600.webp 600w, /assets/portfolio/el-pardo-cover.webp 1200w" sizes="(max-width: 540px) 92vw, 28vw" width="1200" height="1200" loading="lazy" decoding="async" alt=""></span>
+          <span class="work-name">el pardo</span>
+          <span class="work-sub">Madrid · 2017</span>
+        </a></li>
+        <li><a class="work-card" href="/portfolio/uru-uru" data-page="portfolio/uru-uru">
+          <span class="work-thumb"><img src="/assets/portfolio/uru-uru-cover-600.webp" srcset="/assets/portfolio/uru-uru-cover-600.webp 600w, /assets/portfolio/uru-uru-cover.webp 1200w" sizes="(max-width: 540px) 92vw, 28vw" width="1200" height="1200" loading="lazy" decoding="async" alt=""></span>
+          <span class="work-name">uru-uru</span>
+          <span class="work-sub">Chipaya, Bolivia · 2019</span>
+        </a></li>
+        <li><a class="work-card" href="/portfolio/eixo-atlantico" data-page="portfolio/eixo-atlantico">
+          <span class="work-thumb"><img src="/assets/portfolio/eixo-atlantico-cover-600.webp" srcset="/assets/portfolio/eixo-atlantico-cover-600.webp 600w, /assets/portfolio/eixo-atlantico-cover.webp 1200w" sizes="(max-width: 540px) 92vw, 28vw" width="1200" height="1200" loading="lazy" decoding="async" alt=""></span>
+          <span class="work-name">eixo atlántico</span>
+          <span class="work-sub">Vigo, Viana do Castelo, Matosinhos · 2020</span>
+        </a></li>
+        <li><a class="work-card" href="/portfolio/travesy" data-page="portfolio/travesy">
+          <span class="work-thumb"><img src="/assets/portfolio/travesy-cover-600.webp" srcset="/assets/portfolio/travesy-cover-600.webp 600w, /assets/portfolio/travesy-cover.webp 1200w" sizes="(max-width: 540px) 92vw, 28vw" width="1200" height="1200" loading="lazy" decoding="async" alt=""></span>
+          <span class="work-name">travesy</span>
+          <span class="work-sub">El Pardo, Madrid · 2017</span>
+        </a></li>
+        <li><a class="work-card" href="/portfolio/glasshouse" data-page="portfolio/glasshouse">
+          <span class="work-thumb"><img src="/assets/portfolio/glasshouse-cover-600.webp" srcset="/assets/portfolio/glasshouse-cover-600.webp 600w, /assets/portfolio/glasshouse-cover.webp 1200w" sizes="(max-width: 540px) 92vw, 28vw" width="1200" height="1200" loading="lazy" decoding="async" alt=""></span>
+          <span class="work-name">glasshouse</span>
+          <span class="work-sub">Madrid · 2018</span>
+        </a></li>
+      </ul>
+      <a href="/assets/portfolio.pdf" class="cv-download" target="_blank" rel="noopener">Full portfolio<span class="sr-only"> (PDF, 57 MB, opens in a new tab)</span></a>
+    </section>
+
+    <section class="page work-page" id="portfolio/super-man" aria-label="super m.a.n.">
+      <a class="work-back" href="/portfolio" data-page="portfolio"><span aria-hidden="true">&larr;</span> all projects</a>
+      <h1 class="cv-name">super m.a.n.</h1>
+      <div class="work-intro">
+        <dl class="work-meta"><div><dt>type</dt><dd>Master’s thesis</dd></div><div><dt>place</dt><dd>Madrid</dd></div><div><dt>year</dt><dd>2022–2023</dd></div><div><dt>professors</dt><dd>Víctor Navarro and Juan Herreros</dd></div></dl>
+        <div class="work-text"><p>The legacy of the archaeology museum as a type dates back to the 18th century, when kingdoms and empires were established. At a time when knowledge institutions are perceived to be in crisis, the role of the National Archaeological Museum (M.A.N.) changes. With an anti-colonialist attitude, the museum expands its temporary exhibition spaces and offers new programmes.</p><p>The project refers to heritage and tries to have the least visual influence when people are near the museum. From far away it is a claim, appearing and disappearing with special attention to the heights of Madrid.</p><p>Current spaces are reorganised while more inclusive and diverse programmes are accommodated. They are organised into separate platforms, intermediate planes and flowing boxes, which together dictate the distinctive faceted form of the project.</p></div>
+      </div>
+      <div class="work-figures">
+        <figure class="work-figure"><a href="/assets/portfolio/super-man-view.webp" target="_blank" rel="noopener"><img src="/assets/portfolio/super-man-view-800.webp" srcset="/assets/portfolio/super-man-view-800.webp 800w, /assets/portfolio/super-man-view.webp 2400w" sizes="(max-width: 860px) 92vw, 55vw" width="2400" height="1350" loading="lazy" decoding="async" alt="super m.a.n.: the extension above the National Archaeological Museum, seen from Calle Serrano"><span class="sr-only"> (full size, opens in a new tab)</span></a><figcaption>The extension above the National Archaeological Museum, seen from Calle Serrano</figcaption></figure>
+        <figure class="work-figure"><a href="/assets/portfolio/super-man-interior.webp" target="_blank" rel="noopener"><img src="/assets/portfolio/super-man-interior-800.webp" srcset="/assets/portfolio/super-man-interior-800.webp 800w, /assets/portfolio/super-man-interior.webp 2200w" sizes="(max-width: 860px) 92vw, 55vw" width="2200" height="1238" loading="lazy" decoding="async" alt="super m.a.n.: the new exhibition level"><span class="sr-only"> (full size, opens in a new tab)</span></a><figcaption>The new exhibition level</figcaption></figure>
+        <figure class="work-figure"><a href="/assets/portfolio/super-man-section.webp" target="_blank" rel="noopener"><img src="/assets/portfolio/super-man-section-800.webp" srcset="/assets/portfolio/super-man-section-800.webp 800w, /assets/portfolio/super-man-section.webp 2200w" sizes="(max-width: 860px) 92vw, 55vw" width="2200" height="1130" loading="lazy" decoding="async" alt="super m.a.n.: section"><span class="sr-only"> (full size, opens in a new tab)</span></a><figcaption>Section</figcaption></figure>
+        <figure class="work-figure"><a href="/assets/portfolio/super-man-axonometric.webp" target="_blank" rel="noopener"><img src="/assets/portfolio/super-man-axonometric-800.webp" srcset="/assets/portfolio/super-man-axonometric-800.webp 800w, /assets/portfolio/super-man-axonometric.webp 2200w" sizes="(max-width: 860px) 92vw, 55vw" width="2200" height="1549" loading="lazy" decoding="async" alt="super m.a.n.: sectional axonometric, with sun, view and sky exposure studies"><span class="sr-only"> (full size, opens in a new tab)</span></a><figcaption>Sectional axonometric, with sun, view and sky exposure studies</figcaption></figure>
+        <figure class="work-figure half"><a href="/assets/portfolio/super-man-courtyard.webp" target="_blank" rel="noopener"><img src="/assets/portfolio/super-man-courtyard-800.webp" srcset="/assets/portfolio/super-man-courtyard-800.webp 800w, /assets/portfolio/super-man-courtyard.webp 1300w" sizes="(max-width: 860px) 92vw, 55vw" width="1300" height="731" loading="lazy" decoding="async" alt="super m.a.n.: the courtyard under the new roof"><span class="sr-only"> (full size, opens in a new tab)</span></a><figcaption>The courtyard under the new roof</figcaption></figure>
+        <figure class="work-figure half"><a href="/assets/portfolio/super-man-hall.webp" target="_blank" rel="noopener"><img src="/assets/portfolio/super-man-hall-800.webp" srcset="/assets/portfolio/super-man-hall-800.webp 800w, /assets/portfolio/super-man-hall.webp 1300w" sizes="(max-width: 860px) 92vw, 55vw" width="1300" height="731" loading="lazy" decoding="async" alt="super m.a.n.: the entrance hall"><span class="sr-only"> (full size, opens in a new tab)</span></a><figcaption>The entrance hall</figcaption></figure>
+        <figure class="work-figure"><a href="/assets/portfolio/super-man-plan.webp" target="_blank" rel="noopener"><img src="/assets/portfolio/super-man-plan-800.webp" srcset="/assets/portfolio/super-man-plan-800.webp 800w, /assets/portfolio/super-man-plan.webp 2200w" sizes="(max-width: 860px) 92vw, 55vw" width="2200" height="1549" loading="lazy" decoding="async" alt="super m.a.n.: fifth floor plan"><span class="sr-only"> (full size, opens in a new tab)</span></a><figcaption>Fifth floor plan</figcaption></figure>
+        <figure class="work-figure"><a href="/assets/portfolio/super-man-skin.webp" target="_blank" rel="noopener"><img src="/assets/portfolio/super-man-skin-800.webp" srcset="/assets/portfolio/super-man-skin-800.webp 800w, /assets/portfolio/super-man-skin.webp 2200w" sizes="(max-width: 860px) 92vw, 55vw" width="2200" height="1549" loading="lazy" decoding="async" alt="super m.a.n.: the skin as a project strategy"><span class="sr-only"> (full size, opens in a new tab)</span></a><figcaption>The skin as a project strategy</figcaption></figure>
+      </div>
+      <a class="work-next" href="/portfolio/scoring-the-sky" data-page="portfolio/scoring-the-sky"><span class="work-sub">next project</span><span class="work-next-name">scoring the sky <span aria-hidden="true">&rarr;</span></span></a>
+    </section>
+
+    <section class="page work-page" id="portfolio/scoring-the-sky" aria-label="scoring the sky">
+      <a class="work-back" href="/portfolio" data-page="portfolio"><span aria-hidden="true">&larr;</span> all projects</a>
+      <h1 class="cv-name">scoring the sky</h1>
+      <div class="work-intro">
+        <dl class="work-meta"><div><dt>type</dt><dd>Master’s thesis</dd></div><div><dt>place</dt><dd>New York City</dd></div><div><dt>year</dt><dd>2026</dd></div><div><dt>supervisor</dt><dd>Christopher Leung</dd></div><div><dt>award</dt><dd>Alasdair Turner Prize</dd></div></dl>
+        <div class="work-text"><p>New York has written four rulebooks over the same ground: the unregulated street wall before 1916, the setback envelope of 1916, the tower-in-plaza of 1961, and the contextual street wall the 1982 Midtown amendments restored. The 1984 Daylight Evaluation Chart gave the city a way to score the result: the share of sky a pedestrian keeps.</p><p>The thesis tests the four against each other. Four lot typologies are each evolved under every regime, ten thousand individuals at a time, against daylight and buildable volume. Fifteen Midtown buildings are then scored by the same procedure and checked against measured sky.</p><p>The regime written to deliver light to the street is the one that surrenders the most ground in the attempt.</p><a class="cv-download" href="/assets/w_scoring-the-sky.pdf" target="_blank" rel="noopener">Read the thesis<span class="sr-only"> (PDF, opens in a new tab)</span></a></div>
+      </div>
+      <div class="work-figures">
+        <figure class="work-figure"><a href="/assets/portfolio/scoring-the-sky-envelopes.webp" target="_blank" rel="noopener"><img src="/assets/portfolio/scoring-the-sky-envelopes-800.webp" srcset="/assets/portfolio/scoring-the-sky-envelopes-800.webp 800w, /assets/portfolio/scoring-the-sky-envelopes.webp 1800w" sizes="(max-width: 860px) 92vw, 55vw" width="1800" height="1796" loading="lazy" decoding="async" alt="scoring the sky: best-scoring envelopes, before 1916 and under the 1916 rules"><span class="sr-only"> (full size, opens in a new tab)</span></a><figcaption>Best-scoring envelopes, before 1916 and under the 1916 rules</figcaption></figure>
+        <figure class="work-figure"><a href="/assets/portfolio/scoring-the-sky-envelopes-2.webp" target="_blank" rel="noopener"><img src="/assets/portfolio/scoring-the-sky-envelopes-2-800.webp" srcset="/assets/portfolio/scoring-the-sky-envelopes-2-800.webp 800w, /assets/portfolio/scoring-the-sky-envelopes-2.webp 1800w" sizes="(max-width: 860px) 92vw, 55vw" width="1800" height="1796" loading="lazy" decoding="async" alt="scoring the sky: best-scoring envelopes under the 1961 and 1982 rules"><span class="sr-only"> (full size, opens in a new tab)</span></a><figcaption>Best-scoring envelopes under the 1961 and 1982 rules</figcaption></figure>
+        <figure class="work-figure"><svg class="work-chart" viewBox="0 0 960 330" role="img" aria-labelledby="ret-t"><title id="ret-t">Share of the design space each regime retains: before 1916, 100 per cent; 1982, 74 to 86; 1916, 47 to 59; 1961, 35 to 45.</title><defs><pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0V8" stroke="#0a0a0a" stroke-width="2"/></pattern></defs><path d="M150.0 20V270" stroke="#d8d8d8"/><text x="150.0" y="300" text-anchor="middle">0%</text><path d="M340.0 20V270" stroke="#d8d8d8"/><text x="340.0" y="300" text-anchor="middle">25%</text><path d="M530.0 20V270" stroke="#d8d8d8"/><text x="530.0" y="300" text-anchor="middle">50%</text><path d="M720.0 20V270" stroke="#d8d8d8"/><text x="720.0" y="300" text-anchor="middle">75%</text><path d="M910.0 20V270" stroke="#d8d8d8"/><text x="910.0" y="300" text-anchor="middle">100%</text><text x="0" y="60">before 1916</text><rect x="150.0" y="34" width="760.0" height="38" fill="#0a0a0a"/><text x="0" y="120">1982</text><rect x="150.0" y="94" width="562.4" height="38" fill="#0a0a0a"/><rect x="712.4" y="94" width="91.19999999999999" height="38" fill="url(#hatch)" stroke="#0a0a0a"/><text x="813.6" y="120" class="v">74–86%</text><text x="0" y="180">1916</text><rect x="150.0" y="154" width="357.2" height="38" fill="#0a0a0a"/><rect x="507.2" y="154" width="91.19999999999999" height="38" fill="url(#hatch)" stroke="#0a0a0a"/><text x="608.4" y="180" class="v">47–59%</text><text x="0" y="240">1961</text><rect x="150.0" y="214" width="266.0" height="38" fill="#0a0a0a"/><rect x="416.0" y="214" width="76.0" height="38" fill="url(#hatch)" stroke="#0a0a0a"/><text x="502.0" y="240" class="v">35–45%</text></svg><figcaption>How much of the possible design space each rulebook leaves open, across the four lot types</figcaption></figure>
+        <figure class="work-figure"><a href="/assets/portfolio/scoring-the-sky-chart.webp" target="_blank" rel="noopener"><img src="/assets/portfolio/scoring-the-sky-chart-800.webp" srcset="/assets/portfolio/scoring-the-sky-chart-800.webp 800w, /assets/portfolio/scoring-the-sky-chart.webp 2200w" sizes="(max-width: 860px) 92vw, 55vw" width="2200" height="953" loading="lazy" decoding="async" alt="scoring the sky: the Daylight Evaluation Chart, read from the street centreline"><span class="sr-only"> (full size, opens in a new tab)</span></a><figcaption>The Daylight Evaluation Chart, read from the street centreline</figcaption></figure>
+        <figure class="work-figure"><a href="/assets/portfolio/scoring-the-sky-map.webp" target="_blank" rel="noopener"><img src="/assets/portfolio/scoring-the-sky-map-800.webp" srcset="/assets/portfolio/scoring-the-sky-map-800.webp 800w, /assets/portfolio/scoring-the-sky-map.webp 2000w" sizes="(max-width: 860px) 92vw, 55vw" width="2000" height="2004" loading="lazy" decoding="async" alt="scoring the sky: the fifteen buildings among Midtown’s office stock"><span class="sr-only"> (full size, opens in a new tab)</span></a><figcaption>The fifteen buildings among Midtown’s office stock</figcaption></figure>
+      </div>
+      <a class="work-next" href="/portfolio/vertical-village" data-page="portfolio/vertical-village"><span class="work-sub">next project</span><span class="work-next-name">vertical village <span aria-hidden="true">&rarr;</span></span></a>
+    </section>
+
+    <section class="page work-page" id="portfolio/vertical-village" aria-label="vertical village">
+      <a class="work-back" href="/portfolio" data-page="portfolio"><span aria-hidden="true">&larr;</span> all projects</a>
+      <h1 class="cv-name">vertical village</h1>
+      <div class="work-intro">
+        <dl class="work-meta"><div><dt>type</dt><dd>Studio project</dd></div><div><dt>place</dt><dd>Munich</dd></div><div><dt>year</dt><dd>2021</dd></div><div><dt>professors</dt><dd>Francis Kéré, Inês Dantas and Barbara Schudock</dd></div><div><dt>team</dt><dd>Team project</dd></div></dl>
+        <div class="work-text"><p>Houses with gardens, piled up to form a vertical village, where residents find open-air spaces and the independence of living in a house. They are stacked into three volumes of seven, eight and nine floors, connected by platforms.</p><p>A community centre, cafeteria, day-care and gym give residents a place to meet, pick up food, practise sport and leave the children while they work, even in a future lockdown. This is what makes a social and cohesive community.</p><p>At the scale of the city, stairs and small buildings link the plaza to the abandoned railway, which becomes a green space for the entire neighbourhood.</p></div>
+      </div>
+      <div class="work-figures">
+        <figure class="work-figure"><a href="/assets/portfolio/vertical-village-elevation.webp" target="_blank" rel="noopener"><img src="/assets/portfolio/vertical-village-elevation-800.webp" srcset="/assets/portfolio/vertical-village-elevation-800.webp 800w, /assets/portfolio/vertical-village-elevation.webp 2300w" sizes="(max-width: 860px) 92vw, 55vw" width="2300" height="1547" loading="lazy" decoding="async" alt="vertical village: elevation to Lagerhausstrasse"><span class="sr-only"> (full size, opens in a new tab)</span></a><figcaption>Elevation to Lagerhausstrasse</figcaption></figure>
+        <figure class="work-figure"><a href="/assets/portfolio/vertical-village-platforms.webp" target="_blank" rel="noopener"><img src="/assets/portfolio/vertical-village-platforms-800.webp" srcset="/assets/portfolio/vertical-village-platforms-800.webp 800w, /assets/portfolio/vertical-village-platforms.webp 2300w" sizes="(max-width: 860px) 92vw, 55vw" width="2300" height="1422" loading="lazy" decoding="async" alt="vertical village: life on the platforms"><span class="sr-only"> (full size, opens in a new tab)</span></a><figcaption>Life on the platforms</figcaption></figure>
+        <figure class="work-figure"><a href="/assets/portfolio/vertical-village-axonometric.webp" target="_blank" rel="noopener"><img src="/assets/portfolio/vertical-village-axonometric-800.webp" srcset="/assets/portfolio/vertical-village-axonometric-800.webp 800w, /assets/portfolio/vertical-village-axonometric.webp 2400w" sizes="(max-width: 860px) 92vw, 55vw" width="2400" height="1646" loading="lazy" decoding="async" alt="vertical village: axonometric"><span class="sr-only"> (full size, opens in a new tab)</span></a><figcaption>Axonometric</figcaption></figure>
+        <figure class="work-figure"><a href="/assets/portfolio/vertical-village-plaza.webp" target="_blank" rel="noopener"><img src="/assets/portfolio/vertical-village-plaza-800.webp" srcset="/assets/portfolio/vertical-village-plaza-800.webp 800w, /assets/portfolio/vertical-village-plaza.webp 1800w" sizes="(max-width: 860px) 92vw, 55vw" width="1800" height="1101" loading="lazy" decoding="async" alt="vertical village: the plaza and the co-working houses"><span class="sr-only"> (full size, opens in a new tab)</span></a><figcaption>The plaza and the co-working houses</figcaption></figure>
+        <figure class="work-figure"><a href="/assets/portfolio/vertical-village-plan.webp" target="_blank" rel="noopener"><img src="/assets/portfolio/vertical-village-plan-800.webp" srcset="/assets/portfolio/vertical-village-plan-800.webp 800w, /assets/portfolio/vertical-village-plan.webp 2400w" sizes="(max-width: 860px) 92vw, 55vw" width="2400" height="1264" loading="lazy" decoding="async" alt="vertical village: ground floor plan"><span class="sr-only"> (full size, opens in a new tab)</span></a><figcaption>Ground floor plan</figcaption></figure>
+        <figure class="work-figure"><a href="/assets/portfolio/vertical-village-sections.webp" target="_blank" rel="noopener"><img src="/assets/portfolio/vertical-village-sections-800.webp" srcset="/assets/portfolio/vertical-village-sections-800.webp 800w, /assets/portfolio/vertical-village-sections.webp 2400w" sizes="(max-width: 860px) 92vw, 55vw" width="2400" height="760" loading="lazy" decoding="async" alt="vertical village: section and elevation along the railway"><span class="sr-only"> (full size, opens in a new tab)</span></a><figcaption>Section and elevation along the railway</figcaption></figure>
+      </div>
+      <a class="work-next" href="/portfolio/morphogenetic-midtown" data-page="portfolio/morphogenetic-midtown"><span class="work-sub">next project</span><span class="work-next-name">morphogenetic midtown <span aria-hidden="true">&rarr;</span></span></a>
+    </section>
+
+    <section class="page work-page" id="portfolio/morphogenetic-midtown" aria-label="morphogenetic midtown">
+      <a class="work-back" href="/portfolio" data-page="portfolio"><span aria-hidden="true">&larr;</span> all projects</a>
+      <h1 class="cv-name">morphogenetic midtown</h1>
+      <div class="work-intro">
+        <dl class="work-meta"><div><dt>type</dt><dd>Programming project</dd></div><div><dt>place</dt><dd>New York City</dd></div><div><dt>year</dt><dd>2026</dd></div><div><dt>professor</dt><dd>Martha Tsigkari</dd></div></dl>
+        <div class="work-text"><p>In 1916 New York adopted the United States’ first comprehensive zoning resolution, which introduced a prescriptive geometric envelope. This project takes that envelope as a morphological grammar: the seven genes of the genotype map directly to its legal parameters, from base height and setbacks to tower height and coverage.</p><p>The 1984 Daylight Evaluation Chart is the fitness function. It measures the sky visible from the public street as a numerical score suitable for optimisation.</p><p>A genetic algorithm closes the loop between the two. The implementation is a single C# component in Grasshopper, working on real Midtown lot polylines.</p></div>
+      </div>
+      <div class="work-figures">
+        <figure class="work-figure"><a href="/assets/portfolio/morphogenetic-midtown-score.webp" target="_blank" rel="noopener"><img src="/assets/portfolio/morphogenetic-midtown-score-800.webp" srcset="/assets/portfolio/morphogenetic-midtown-score-800.webp 800w, /assets/portfolio/morphogenetic-midtown-score.webp 2000w" sizes="(max-width: 860px) 92vw, 55vw" width="2000" height="1230" loading="lazy" decoding="async" alt="morphogenetic midtown: daylight score per lot"><span class="sr-only"> (full size, opens in a new tab)</span></a><figcaption>Daylight score per lot</figcaption></figure>
+        <figure class="work-figure"><a href="/assets/portfolio/morphogenetic-midtown-generations.webp" target="_blank" rel="noopener"><img src="/assets/portfolio/morphogenetic-midtown-generations-800.webp" srcset="/assets/portfolio/morphogenetic-midtown-generations-800.webp 800w, /assets/portfolio/morphogenetic-midtown-generations.webp 2200w" sizes="(max-width: 860px) 92vw, 55vw" width="2200" height="1512" loading="lazy" decoding="async" alt="morphogenetic midtown: generated variations"><span class="sr-only"> (full size, opens in a new tab)</span></a><figcaption>Generated variations</figcaption></figure>
+        <figure class="work-figure"><a href="/assets/portfolio/morphogenetic-midtown-algorithm.webp" target="_blank" rel="noopener"><img src="/assets/portfolio/morphogenetic-midtown-algorithm-800.webp" srcset="/assets/portfolio/morphogenetic-midtown-algorithm-800.webp 800w, /assets/portfolio/morphogenetic-midtown-algorithm.webp 1800w" sizes="(max-width: 860px) 92vw, 55vw" width="1800" height="1804" loading="lazy" decoding="async" alt="morphogenetic midtown: the algorithm"><span class="sr-only"> (full size, opens in a new tab)</span></a><figcaption>The algorithm</figcaption></figure>
+      </div>
+      <a class="work-next" href="/portfolio/iberian-pavilion" data-page="portfolio/iberian-pavilion"><span class="work-sub">next project</span><span class="work-next-name">iberian pavilion + italo-iberian foundation <span aria-hidden="true">&rarr;</span></span></a>
+    </section>
+
+    <section class="page work-page" id="portfolio/iberian-pavilion" aria-label="iberian pavilion + italo-iberian foundation">
+      <a class="work-back" href="/portfolio" data-page="portfolio"><span aria-hidden="true">&larr;</span> all projects</a>
+      <h1 class="cv-name">iberian pavilion + italo-iberian foundation</h1>
+      <div class="work-intro">
+        <dl class="work-meta"><div><dt>type</dt><dd>Studio project</dd></div><div><dt>place</dt><dd>Venice</dd></div><div><dt>year</dt><dd>2022</dd></div><div><dt>professor</dt><dd>Gonzalo Moure</dd></div></dl>
+        <div class="work-text"><p>The project proposes a new pavilion at the Venice Biennale that brings together Spain and Portugal, and three buildings for the Italo-Iberian Foundation: an administrative and teaching area; a library, conference room and exhibition spaces; and a residential area for fellows and researchers.</p><p>With a clear structure, the project creates new public squares on an urban scale. It opens the back street to the southwest to connect it with the entrance to the Biennale, while the new pavilion takes the current place of the Spanish Pavilion, connected to the foundation.</p></div>
+      </div>
+      <div class="work-figures">
+        <figure class="work-figure"><a href="/assets/portfolio/iberian-pavilion-street.webp" target="_blank" rel="noopener"><img src="/assets/portfolio/iberian-pavilion-street-800.webp" srcset="/assets/portfolio/iberian-pavilion-street-800.webp 800w, /assets/portfolio/iberian-pavilion-street.webp 2300w" sizes="(max-width: 860px) 92vw, 55vw" width="2300" height="1092" loading="lazy" decoding="async" alt="iberian pavilion + italo-iberian foundation: view from the street"><span class="sr-only"> (full size, opens in a new tab)</span></a><figcaption>View from the street</figcaption></figure>
+        <figure class="work-figure"><a href="/assets/portfolio/iberian-pavilion-square.webp" target="_blank" rel="noopener"><img src="/assets/portfolio/iberian-pavilion-square-800.webp" srcset="/assets/portfolio/iberian-pavilion-square-800.webp 800w, /assets/portfolio/iberian-pavilion-square.webp 2300w" sizes="(max-width: 860px) 92vw, 55vw" width="2300" height="1092" loading="lazy" decoding="async" alt="iberian pavilion + italo-iberian foundation: the foundation and the new pavilion"><span class="sr-only"> (full size, opens in a new tab)</span></a><figcaption>The foundation and the new pavilion</figcaption></figure>
+        <figure class="work-figure"><a href="/assets/portfolio/iberian-pavilion-site.webp" target="_blank" rel="noopener"><img src="/assets/portfolio/iberian-pavilion-site-800.webp" srcset="/assets/portfolio/iberian-pavilion-site-800.webp 800w, /assets/portfolio/iberian-pavilion-site.webp 2200w" sizes="(max-width: 860px) 92vw, 55vw" width="2200" height="2200" loading="lazy" decoding="async" alt="iberian pavilion + italo-iberian foundation: site and the gardens of the Biennale"><span class="sr-only"> (full size, opens in a new tab)</span></a><figcaption>Site and the gardens of the Biennale</figcaption></figure>
+        <figure class="work-figure"><a href="/assets/portfolio/iberian-pavilion-elevations.webp" target="_blank" rel="noopener"><img src="/assets/portfolio/iberian-pavilion-elevations-800.webp" srcset="/assets/portfolio/iberian-pavilion-elevations-800.webp 800w, /assets/portfolio/iberian-pavilion-elevations.webp 2200w" sizes="(max-width: 860px) 92vw, 55vw" width="2200" height="1051" loading="lazy" decoding="async" alt="iberian pavilion + italo-iberian foundation: current state, longitudinal elevation and section"><span class="sr-only"> (full size, opens in a new tab)</span></a><figcaption>Current state, longitudinal elevation and section</figcaption></figure>
+        <figure class="work-figure"><a href="/assets/portfolio/iberian-pavilion-plans.webp" target="_blank" rel="noopener"><img src="/assets/portfolio/iberian-pavilion-plans-800.webp" srcset="/assets/portfolio/iberian-pavilion-plans-800.webp 800w, /assets/portfolio/iberian-pavilion-plans.webp 2200w" sizes="(max-width: 860px) 92vw, 55vw" width="2200" height="1549" loading="lazy" decoding="async" alt="iberian pavilion + italo-iberian foundation: current state and ground floor"><span class="sr-only"> (full size, opens in a new tab)</span></a><figcaption>Current state and ground floor</figcaption></figure>
+        <figure class="work-figure"><a href="/assets/portfolio/iberian-pavilion-floors.webp" target="_blank" rel="noopener"><img src="/assets/portfolio/iberian-pavilion-floors-800.webp" srcset="/assets/portfolio/iberian-pavilion-floors-800.webp 800w, /assets/portfolio/iberian-pavilion-floors.webp 2200w" sizes="(max-width: 860px) 92vw, 55vw" width="2200" height="1549" loading="lazy" decoding="async" alt="iberian pavilion + italo-iberian foundation: first and second floors"><span class="sr-only"> (full size, opens in a new tab)</span></a><figcaption>First and second floors</figcaption></figure>
+      </div>
+      <a class="work-next" href="/portfolio/asymptotic-gridshells" data-page="portfolio/asymptotic-gridshells"><span class="work-sub">next project</span><span class="work-next-name">asymptotic gridshells <span aria-hidden="true">&rarr;</span></span></a>
+    </section>
+
+    <section class="page work-page" id="portfolio/asymptotic-gridshells" aria-label="asymptotic gridshells">
+      <a class="work-back" href="/portfolio" data-page="portfolio"><span aria-hidden="true">&larr;</span> all projects</a>
+      <h1 class="cv-name">asymptotic gridshells</h1>
+      <div class="work-intro">
+        <dl class="work-meta"><div><dt>type</dt><dd>Digital studio project</dd></div><div><dt>year</dt><dd>2025–2026</dd></div><div><dt>professors</dt><dd>Sherif Tarabishy, Marcin Kosicki, Adam Davis, Vishu Booshan, Tommaso Casucci and Valentina Soana</dd></div><div><dt>team</dt><dd>Team project</dd></div></dl>
+        <div class="work-text"><p>The first part, adaptive behaviour, investigates deployable asymptotic gridshells derived from minimal surfaces, focusing on achieving transformation through geometric logic rather than mechanical complexity. Digital simulations and physical models show that deployability is embedded in the flat-state geometry of the system and enabled through articulated joints rather than bending capacity alone.</p><p>The second part, a case study guide, moves from continuous NURBS-based workflows to meshes through a comparative matrix of six progressively complex case studies. The findings reveal a non-linear relationship between geometry and performance, with a zone of controlled complexity where the structure achieves balanced axial transfer, uniform stress and feasible fabrication.</p></div>
+      </div>
+      <div class="work-figures">
+        <figure class="work-figure"><a href="/assets/portfolio/asymptotic-gridshells-surface.webp" target="_blank" rel="noopener"><img src="/assets/portfolio/asymptotic-gridshells-surface-800.webp" srcset="/assets/portfolio/asymptotic-gridshells-surface-800.webp 800w, /assets/portfolio/asymptotic-gridshells-surface.webp 1800w" sizes="(max-width: 860px) 92vw, 55vw" width="1800" height="1808" loading="lazy" decoding="async" alt="asymptotic gridshells: visualisation of an asymptotic gridshell facade"><span class="sr-only"> (full size, opens in a new tab)</span></a><figcaption>Visualisation of an asymptotic gridshell facade</figcaption></figure>
+        <figure class="work-figure"><a href="/assets/portfolio/asymptotic-gridshells-process.webp" target="_blank" rel="noopener"><img src="/assets/portfolio/asymptotic-gridshells-process-800.webp" srcset="/assets/portfolio/asymptotic-gridshells-process-800.webp 800w, /assets/portfolio/asymptotic-gridshells-process.webp 1800w" sizes="(max-width: 860px) 92vw, 55vw" width="1800" height="2615" loading="lazy" decoding="async" alt="asymptotic gridshells: from the 3-Enneper surface to its members"><span class="sr-only"> (full size, opens in a new tab)</span></a><figcaption>From the 3-Enneper surface to its members</figcaption></figure>
+        <figure class="work-figure"><a href="/assets/portfolio/asymptotic-gridshells-stages.webp" target="_blank" rel="noopener"><img src="/assets/portfolio/asymptotic-gridshells-stages-800.webp" srcset="/assets/portfolio/asymptotic-gridshells-stages-800.webp 800w, /assets/portfolio/asymptotic-gridshells-stages.webp 2000w" sizes="(max-width: 860px) 92vw, 55vw" width="2000" height="1434" loading="lazy" decoding="async" alt="asymptotic gridshells: stages of flattening"><span class="sr-only"> (full size, opens in a new tab)</span></a><figcaption>Stages of flattening</figcaption></figure>
+        <figure class="work-figure"><a href="/assets/portfolio/asymptotic-gridshells-cases.webp" target="_blank" rel="noopener"><img src="/assets/portfolio/asymptotic-gridshells-cases-800.webp" srcset="/assets/portfolio/asymptotic-gridshells-cases-800.webp 800w, /assets/portfolio/asymptotic-gridshells-cases.webp 1800w" sizes="(max-width: 860px) 92vw, 55vw" width="1800" height="1812" loading="lazy" decoding="async" alt="asymptotic gridshells: the six case studies"><span class="sr-only"> (full size, opens in a new tab)</span></a><figcaption>The six case studies</figcaption></figure>
+      </div>
+      <a class="work-next" href="/portfolio/mnau" data-page="portfolio/mnau"><span class="work-sub">next project</span><span class="work-next-name">mnau <span aria-hidden="true">&rarr;</span></span></a>
+    </section>
+
+    <section class="page work-page" id="portfolio/mnau" aria-label="mnau">
+      <a class="work-back" href="/portfolio" data-page="portfolio"><span aria-hidden="true">&larr;</span> all projects</a>
+      <h1 class="cv-name">mnau</h1>
+      <div class="work-intro">
+        <dl class="work-meta"><div><dt>type</dt><dd>Studio project</dd></div><div><dt>place</dt><dd>Madrid</dd></div><div><dt>year</dt><dd>2021</dd></div><div><dt>professor</dt><dd>Gonzalo Moure</dd></div></dl>
+        <div class="work-text"><p>The project reshapes the existing Museo del Traje in Madrid to create a National Museum of Architecture and Urbanism. A new volume follows the rhythm and modulation of the principal building, and the programme is completed in the tower and the basement.</p><p>The central stairs are removed and vegetation is brought in to create new patios in the main volume and between it and the extension. Bridges open the basement to view, and a new garden to the north plays with the original organic garden to the south and east.</p></div>
+      </div>
+      <div class="work-figures">
+        <figure class="work-figure"><a href="/assets/portfolio/mnau-section.webp" target="_blank" rel="noopener"><img src="/assets/portfolio/mnau-section-800.webp" srcset="/assets/portfolio/mnau-section-800.webp 800w, /assets/portfolio/mnau-section.webp 2400w" sizes="(max-width: 860px) 92vw, 55vw" width="2400" height="926" loading="lazy" decoding="async" alt="mnau: section through the tower"><span class="sr-only"> (full size, opens in a new tab)</span></a><figcaption>Section through the tower</figcaption></figure>
+        <figure class="work-figure"><a href="/assets/portfolio/mnau-plan.webp" target="_blank" rel="noopener"><img src="/assets/portfolio/mnau-plan-800.webp" srcset="/assets/portfolio/mnau-plan-800.webp 800w, /assets/portfolio/mnau-plan.webp 2000w" sizes="(max-width: 860px) 92vw, 55vw" width="2000" height="1838" loading="lazy" decoding="async" alt="mnau: ground floor plan"><span class="sr-only"> (full size, opens in a new tab)</span></a><figcaption>Ground floor plan</figcaption></figure>
+        <figure class="work-figure"><a href="/assets/portfolio/mnau-long-section.webp" target="_blank" rel="noopener"><img src="/assets/portfolio/mnau-long-section-800.webp" srcset="/assets/portfolio/mnau-long-section-800.webp 800w, /assets/portfolio/mnau-long-section.webp 2400w" sizes="(max-width: 860px) 92vw, 55vw" width="2400" height="670" loading="lazy" decoding="async" alt="mnau: longitudinal section"><span class="sr-only"> (full size, opens in a new tab)</span></a><figcaption>Longitudinal section</figcaption></figure>
+      </div>
+      <a class="work-next" href="/portfolio/casas-vivas" data-page="portfolio/casas-vivas"><span class="work-sub">next project</span><span class="work-next-name">casas vivas <span aria-hidden="true">&rarr;</span></span></a>
+    </section>
+
+    <section class="page work-page" id="portfolio/casas-vivas" aria-label="casas vivas">
+      <a class="work-back" href="/portfolio" data-page="portfolio"><span aria-hidden="true">&larr;</span> all projects</a>
+      <h1 class="cv-name">casas vivas</h1>
+      <div class="work-intro">
+        <dl class="work-meta"><div><dt>type</dt><dd>Green technologies research</dd></div><div><dt>place</dt><dd>San Rafael, Mendoza</dd></div><div><dt>year</dt><dd>2021</dd></div><div><dt>professor</dt><dd>Ferdinand Ludwig</dd></div><div><dt>team</dt><dd>Team project</dd></div></dl>
+        <div class="work-text"><p>Casas Vivas de Árboles is a long-standing project developed by the Argentinean couple Alberto and Loly Polkonsnik, focused on designing buildings primarily supported by living trees.</p><p>This research analyses four selected buildings. An interest in their construction processes and current condition led to a speculative outlook exploring two possible futures: one utopian and one dystopian. For each case, a computer-generated model was developed and complemented with 2D drawings to document its present state.</p></div>
+      </div>
+      <div class="work-figures">
+        <figure class="work-figure"><a href="/assets/portfolio/casas-vivas-futures.webp" target="_blank" rel="noopener"><img src="/assets/portfolio/casas-vivas-futures-800.webp" srcset="/assets/portfolio/casas-vivas-futures-800.webp 800w, /assets/portfolio/casas-vivas-futures.webp 1700w" sizes="(max-width: 860px) 92vw, 55vw" width="1700" height="1880" loading="lazy" decoding="async" alt="casas vivas: current state, dystopian future and utopian future"><span class="sr-only"> (full size, opens in a new tab)</span></a><figcaption>Current state, dystopian future and utopian future</figcaption></figure>
+        <figure class="work-figure"><a href="/assets/portfolio/casas-vivas-development.webp" target="_blank" rel="noopener"><img src="/assets/portfolio/casas-vivas-development-800.webp" srcset="/assets/portfolio/casas-vivas-development-800.webp 800w, /assets/portfolio/casas-vivas-development.webp 1500w" sizes="(max-width: 860px) 92vw, 55vw" width="1500" height="2114" loading="lazy" decoding="async" alt="casas vivas: the buildings’ development over time"><span class="sr-only"> (full size, opens in a new tab)</span></a><figcaption>The buildings’ development over time</figcaption></figure>
+        <figure class="work-figure"><a href="/assets/portfolio/casas-vivas-drawings.webp" target="_blank" rel="noopener"><img src="/assets/portfolio/casas-vivas-drawings-800.webp" srcset="/assets/portfolio/casas-vivas-drawings-800.webp 800w, /assets/portfolio/casas-vivas-drawings.webp 2000w" sizes="(max-width: 860px) 92vw, 55vw" width="2000" height="1771" loading="lazy" decoding="async" alt="casas vivas: the four buildings"><span class="sr-only"> (full size, opens in a new tab)</span></a><figcaption>The four buildings</figcaption></figure>
+      </div>
+      <a class="work-next" href="/portfolio/el-pardo" data-page="portfolio/el-pardo"><span class="work-sub">next project</span><span class="work-next-name">el pardo <span aria-hidden="true">&rarr;</span></span></a>
+    </section>
+
+    <section class="page work-page" id="portfolio/el-pardo" aria-label="el pardo">
+      <a class="work-back" href="/portfolio" data-page="portfolio"><span aria-hidden="true">&larr;</span> all projects</a>
+      <h1 class="cv-name">el pardo</h1>
+      <div class="work-intro">
+        <dl class="work-meta"><div><dt>type</dt><dd>Studio project</dd></div><div><dt>place</dt><dd>Madrid</dd></div><div><dt>year</dt><dd>2017</dd></div><div><dt>professors</dt><dd>Juan Carlos Arnuncio and Emilio Pemjean</dd></div></dl>
+        <div class="work-text"><p>A house in the woods. Respecting the topography, it emerges from the curves and breaks the natural aspect of the site. With dynamic stairs inside and outside, it develops on three levels: a ground floor for the common areas, a more private first floor, and a rooftop with multiple uses that can also be reached from the hillside.</p></div>
+      </div>
+      <div class="work-figures">
+        <figure class="work-figure"><a href="/assets/portfolio/el-pardo-cutaway.webp" target="_blank" rel="noopener"><img src="/assets/portfolio/el-pardo-cutaway-800.webp" srcset="/assets/portfolio/el-pardo-cutaway-800.webp 800w, /assets/portfolio/el-pardo-cutaway.webp 2400w" sizes="(max-width: 860px) 92vw, 55vw" width="2400" height="1572" loading="lazy" decoding="async" alt="el pardo: sectional axonometric"><span class="sr-only"> (full size, opens in a new tab)</span></a><figcaption>Sectional axonometric</figcaption></figure>
+        <figure class="work-figure"><a href="/assets/portfolio/el-pardo-axonometric.webp" target="_blank" rel="noopener"><img src="/assets/portfolio/el-pardo-axonometric-800.webp" srcset="/assets/portfolio/el-pardo-axonometric-800.webp 800w, /assets/portfolio/el-pardo-axonometric.webp 1800w" sizes="(max-width: 860px) 92vw, 55vw" width="1800" height="2247" loading="lazy" decoding="async" alt="el pardo: axonometric"><span class="sr-only"> (full size, opens in a new tab)</span></a><figcaption>Axonometric</figcaption></figure>
+        <figure class="work-figure"><a href="/assets/portfolio/el-pardo-section.webp" target="_blank" rel="noopener"><img src="/assets/portfolio/el-pardo-section-800.webp" srcset="/assets/portfolio/el-pardo-section-800.webp 800w, /assets/portfolio/el-pardo-section.webp 2000w" sizes="(max-width: 860px) 92vw, 55vw" width="2000" height="1160" loading="lazy" decoding="async" alt="el pardo: section through the living room"><span class="sr-only"> (full size, opens in a new tab)</span></a><figcaption>Section through the living room</figcaption></figure>
+        <figure class="work-figure"><a href="/assets/portfolio/el-pardo-long-section.webp" target="_blank" rel="noopener"><img src="/assets/portfolio/el-pardo-long-section-800.webp" srcset="/assets/portfolio/el-pardo-long-section-800.webp 800w, /assets/portfolio/el-pardo-long-section.webp 2000w" sizes="(max-width: 860px) 92vw, 55vw" width="2000" height="891" loading="lazy" decoding="async" alt="el pardo: longitudinal section"><span class="sr-only"> (full size, opens in a new tab)</span></a><figcaption>Longitudinal section</figcaption></figure>
+        <figure class="work-figure"><a href="/assets/portfolio/el-pardo-elevations.webp" target="_blank" rel="noopener"><img src="/assets/portfolio/el-pardo-elevations-800.webp" srcset="/assets/portfolio/el-pardo-elevations-800.webp 800w, /assets/portfolio/el-pardo-elevations.webp 1600w" sizes="(max-width: 860px) 92vw, 55vw" width="1600" height="1869" loading="lazy" decoding="async" alt="el pardo: elevations"><span class="sr-only"> (full size, opens in a new tab)</span></a><figcaption>Elevations</figcaption></figure>
+      </div>
+      <a class="work-next" href="/portfolio/uru-uru" data-page="portfolio/uru-uru"><span class="work-sub">next project</span><span class="work-next-name">uru-uru <span aria-hidden="true">&rarr;</span></span></a>
+    </section>
+
+    <section class="page work-page" id="portfolio/uru-uru" aria-label="uru-uru">
+      <a class="work-back" href="/portfolio" data-page="portfolio"><span aria-hidden="true">&larr;</span> all projects</a>
+      <h1 class="cv-name">uru-uru</h1>
+      <div class="work-intro">
+        <dl class="work-meta"><div><dt>type</dt><dd>Studio project</dd></div><div><dt>place</dt><dd>Chipaya, Bolivia</dd></div><div><dt>year</dt><dd>2019</dd></div><div><dt>professors</dt><dd>Victoria Acebo and Paula Montoya</dd></div></dl>
+        <div class="work-text"><p>A church-like cult centre for the Uru-Chipaya community near Oruro, Bolivia, where the millenary civilisation currently lives. The proposal is a brick elliptical base with a metallic cross passage inside. The exterior is covered by a truss roof clad in totora, a plant that grows near Lake Poopó.</p></div>
+      </div>
+      <div class="work-figures">
+        <figure class="work-figure"><a href="/assets/portfolio/uru-uru-drawings.webp" target="_blank" rel="noopener"><img src="/assets/portfolio/uru-uru-drawings-800.webp" srcset="/assets/portfolio/uru-uru-drawings-800.webp 800w, /assets/portfolio/uru-uru-drawings.webp 2000w" sizes="(max-width: 860px) 92vw, 55vw" width="2000" height="2043" loading="lazy" decoding="async" alt="uru-uru: floor plan, roof plan and exploded perspective"><span class="sr-only"> (full size, opens in a new tab)</span></a><figcaption>Floor plan, roof plan and exploded perspective</figcaption></figure>
+      </div>
+      <a class="work-next" href="/portfolio/eixo-atlantico" data-page="portfolio/eixo-atlantico"><span class="work-sub">next project</span><span class="work-next-name">eixo atlántico <span aria-hidden="true">&rarr;</span></span></a>
+    </section>
+
+    <section class="page work-page" id="portfolio/eixo-atlantico" aria-label="eixo atlántico">
+      <a class="work-back" href="/portfolio" data-page="portfolio"><span aria-hidden="true">&larr;</span> all projects</a>
+      <h1 class="cv-name">eixo atlántico</h1>
+      <div class="work-intro">
+        <dl class="work-meta"><div><dt>type</dt><dd>Studio project</dd></div><div><dt>place</dt><dd>Vigo, Viana do Castelo, Matosinhos</dd></div><div><dt>year</dt><dd>2020</dd></div><div><dt>professors</dt><dd>Ginés Garrido and Arturo Franco</dd></div></dl>
+        <div class="work-text"><p>An analysis of rising water in three cities on the Atlantic coast of Galicia and northern Portugal. Magenta marks the land flooded by 2050, pink by 2100.</p></div>
+      </div>
+      <div class="work-figures">
+        <figure class="work-figure"><a href="/assets/portfolio/eixo-atlantico-viana.webp" target="_blank" rel="noopener"><img src="/assets/portfolio/eixo-atlantico-viana-800.webp" srcset="/assets/portfolio/eixo-atlantico-viana-800.webp 800w, /assets/portfolio/eixo-atlantico-viana.webp 2200w" sizes="(max-width: 860px) 92vw, 55vw" width="2200" height="1509" loading="lazy" decoding="async" alt="eixo atlántico: viana do Castelo"><span class="sr-only"> (full size, opens in a new tab)</span></a><figcaption>Viana do Castelo</figcaption></figure>
+        <figure class="work-figure"><a href="/assets/portfolio/eixo-atlantico-vigo.webp" target="_blank" rel="noopener"><img src="/assets/portfolio/eixo-atlantico-vigo-800.webp" srcset="/assets/portfolio/eixo-atlantico-vigo-800.webp 800w, /assets/portfolio/eixo-atlantico-vigo.webp 2200w" sizes="(max-width: 860px) 92vw, 55vw" width="2200" height="1508" loading="lazy" decoding="async" alt="eixo atlántico: vigo"><span class="sr-only"> (full size, opens in a new tab)</span></a><figcaption>Vigo</figcaption></figure>
+        <figure class="work-figure"><a href="/assets/portfolio/eixo-atlantico-matosinhos.webp" target="_blank" rel="noopener"><img src="/assets/portfolio/eixo-atlantico-matosinhos-800.webp" srcset="/assets/portfolio/eixo-atlantico-matosinhos-800.webp 800w, /assets/portfolio/eixo-atlantico-matosinhos.webp 2200w" sizes="(max-width: 860px) 92vw, 55vw" width="2200" height="1508" loading="lazy" decoding="async" alt="eixo atlántico: matosinhos"><span class="sr-only"> (full size, opens in a new tab)</span></a><figcaption>Matosinhos</figcaption></figure>
+      </div>
+      <a class="work-next" href="/portfolio/travesy" data-page="portfolio/travesy"><span class="work-sub">next project</span><span class="work-next-name">travesy <span aria-hidden="true">&rarr;</span></span></a>
+    </section>
+
+    <section class="page work-page" id="portfolio/travesy" aria-label="travesy">
+      <a class="work-back" href="/portfolio" data-page="portfolio"><span aria-hidden="true">&larr;</span> all projects</a>
+      <h1 class="cv-name">travesy</h1>
+      <div class="work-intro">
+        <dl class="work-meta"><div><dt>type</dt><dd>Studio project</dd></div><div><dt>place</dt><dd>El Pardo, Madrid</dd></div><div><dt>year</dt><dd>2017</dd></div><div><dt>professors</dt><dd>Juan Carlos Arnuncio and Emilio Pemjean</dd></div></dl>
+        <div class="work-text"><p>A tower-like passage built from ramps that turn to frame particular views of the landscape. It would be used for birdwatching in El Pardo, Madrid.</p></div>
+      </div>
+      <div class="work-figures">
+        <figure class="work-figure"><a href="/assets/portfolio/travesy-axonometric.webp" target="_blank" rel="noopener"><img src="/assets/portfolio/travesy-axonometric-800.webp" srcset="/assets/portfolio/travesy-axonometric-800.webp 800w, /assets/portfolio/travesy-axonometric.webp 1600w" sizes="(max-width: 860px) 92vw, 55vw" width="1600" height="2436" loading="lazy" decoding="async" alt="travesy: axonometric"><span class="sr-only"> (full size, opens in a new tab)</span></a><figcaption>Axonometric</figcaption></figure>
+      </div>
+      <a class="work-next" href="/portfolio/glasshouse" data-page="portfolio/glasshouse"><span class="work-sub">next project</span><span class="work-next-name">glasshouse <span aria-hidden="true">&rarr;</span></span></a>
+    </section>
+
+    <section class="page work-page" id="portfolio/glasshouse" aria-label="glasshouse">
+      <a class="work-back" href="/portfolio" data-page="portfolio"><span aria-hidden="true">&larr;</span> all projects</a>
+      <h1 class="cv-name">glasshouse</h1>
+      <div class="work-intro">
+        <dl class="work-meta"><div><dt>type</dt><dd>Studio project</dd></div><div><dt>place</dt><dd>Madrid</dd></div><div><dt>year</dt><dd>2018</dd></div><div><dt>professor</dt><dd>Juan Coll-Barreu</dd></div></dl>
+        <div class="work-text"><p>Glasshouse models created to shelter different programmes, such as performing arts or urban gardens, set in the surroundings of Plaza de España in Madrid: the Temple of Debod, the Sabatini Gardens and the plaza itself. The intersecting ellipsoids are designed with a triangulated structure of glass and steel, making the installations more ephemeral and temporary.</p></div>
+      </div>
+      <div class="work-figures">
+        <figure class="work-figure"><a href="/assets/portfolio/glasshouse-models.webp" target="_blank" rel="noopener"><img src="/assets/portfolio/glasshouse-models-800.webp" srcset="/assets/portfolio/glasshouse-models-800.webp 800w, /assets/portfolio/glasshouse-models.webp 1800w" sizes="(max-width: 860px) 92vw, 55vw" width="1800" height="1796" loading="lazy" decoding="async" alt="glasshouse: glasshouse models"><span class="sr-only"> (full size, opens in a new tab)</span></a><figcaption>Glasshouse models</figcaption></figure>
+      </div>
+      <a class="work-next" href="/portfolio/super-man" data-page="portfolio/super-man"><span class="work-sub">next project</span><span class="work-next-name">super m.a.n. <span aria-hidden="true">&rarr;</span></span></a>
     </section>
 
     <section class="page" id="cv" aria-label="Resume">
@@ -1138,7 +1445,7 @@
               <span class="cv-entry-date">2025 &ndash; 2026</span>
             </div>
             <div class="cv-entry-desc"><ul>
-              <li>Master&rsquo;s Thesis: <a href="assets/w_scoring-the-sky.pdf" target="_blank" rel="noopener" class="cv-italic text-link">&ldquo;Scoring the Sky: Zoning, Daylight, and the Design Spaces of Midtown Manhattan&rdquo;</a></li>
+              <li>Master&rsquo;s Thesis: <a href="/assets/w_scoring-the-sky.pdf" target="_blank" rel="noopener" class="cv-italic text-link">&ldquo;Scoring the Sky: Zoning, Daylight, and the Design Spaces of Midtown Manhattan&rdquo;</a></li>
             </ul></div>
           </div>
 
@@ -1318,7 +1625,7 @@
           </div>
         </div>
 
-        <a href="assets/cv.pdf" class="cv-download" target="_blank" rel="noopener">Download PDF<span class="sr-only"> resume (opens in a new tab)</span></a>
+        <a href="/assets/cv.pdf" class="cv-download" target="_blank" rel="noopener">Download PDF<span class="sr-only"> resume (opens in a new tab)</span></a>
 
       </div>
     </section>
@@ -1388,8 +1695,10 @@
 </div>
 
 <script>
-  const internalPages = ['bio', 'writings', 'play', 'cv', 'contact'];
-  const pageTitles = { home: '', bio: 'bio', cv: 'resume', writings: 'writings', play: 'play', contact: 'contact' };
+  const projects = {'super-man': 'super m.a.n.', 'scoring-the-sky': 'scoring the sky', 'vertical-village': 'vertical village', 'morphogenetic-midtown': 'morphogenetic midtown', 'iberian-pavilion': 'iberian pavilion + italo-iberian foundation', 'asymptotic-gridshells': 'asymptotic gridshells', 'mnau': 'mnau', 'casas-vivas': 'casas vivas', 'el-pardo': 'el pardo', 'uru-uru': 'uru-uru', 'eixo-atlantico': 'eixo atlántico', 'travesy': 'travesy', 'glasshouse': 'glasshouse'};
+  const internalPages = ['bio', 'portfolio', 'writings', 'play', 'cv', 'contact'];
+  const pageTitles = { home: '', bio: 'bio', cv: 'resume', writings: 'writings', play: 'play', contact: 'contact', portfolio: 'portfolio' };
+  Object.keys(projects).forEach(p => { internalPages.push('portfolio/' + p); pageTitles['portfolio/' + p] = projects[p]; });
   const siteTitle = 'kempff/seleme';
 
   function setMenu(open) {
@@ -1425,8 +1734,9 @@
     internalPages.forEach(p => {
       const el = document.getElementById('nav-' + p);
       if (!el) return;
-      el.classList.toggle('active', p === id);
-      if (p === id) el.setAttribute('aria-current', 'page');
+      const on = p === id.split('/')[0]; // project pages keep "portfolio" active
+      el.classList.toggle('active', on);
+      if (on) el.setAttribute('aria-current', 'page');
       else el.removeAttribute('aria-current');
     });
     const content = document.querySelector('.content');
@@ -1542,6 +1852,6 @@
     });
   })();
 </script>
-<script type="module" src="play.js?v=37" onerror="var t=document.getElementById('play-title');if(t)t.textContent='couldn\u2019t load the toys';"></script>
+<script type="module" src="/play.js?v=37" onerror="var t=document.getElementById('play-title');if(t)t.textContent='couldn\u2019t load the toys';"></script>
 </body>
 </html>

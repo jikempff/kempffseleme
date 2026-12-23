@@ -137,7 +137,7 @@ function initPlay() {
   window.addEventListener('resize', function() { resize(); wake(); });
   if (reduceMotionQuery && reduceMotionQuery.addEventListener) reduceMotionQuery.addEventListener('change', wake);
 
-  toys = [createBrickWall, createSunCity, createWaveGrid, createRelaxMesh, createLSystem, createSwarm, createStack, createIsovist, createVoronoi, createLife, createSection, createGridshell];
+  toys = [createGridshell, createBrickWall, createSunCity, createWaveGrid, createRelaxMesh, createLSystem, createSwarm, createStack, createIsovist, createVoronoi, createLife, createSection];
   startToy(0);
 }
 
@@ -163,8 +163,9 @@ function setCamFrustum(cam, baseFrustum, aspect, mode) {
   cam.bottom = -f;
 }
 
-var toyNames = ['bricks', 'shadows', 'wave', 'mesh', 'l-system', 'swarm', 'stack', 'isovist', 'voronoi', 'life', 'section', 'gridshell'];
+var toyNames = ['gridshell', 'bricks', 'shadows', 'wave', 'mesh', 'l-system', 'swarm', 'stack', 'isovist', 'voronoi', 'life', 'section'];
 var toyInstructions = [
+  'move to shape the shell · double-click for new supports',
   'move cursor to rotate bricks',
   'x-axis: sun azimuth · y-axis: solar altitude',
   'move cursor to create waves',
@@ -175,8 +176,7 @@ var toyInstructions = [
   'move to look around · click for a new plan',
   'click to add a cell · cells relax toward balance',
   'drag to draw · double-click to reset',
-  'move to set the sun and the cut · click to explode',
-  'move to shape the shell · double-click for new supports'
+  'move to set the sun and the cut · click to explode'
 ];
 
 // Remove the running toy's listeners and geometry. Also called when leaving the

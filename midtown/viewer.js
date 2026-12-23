@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'orbit';
-import { observers, sky, rays, maker, search, floorArea } from './sky.js?v=2';
+import { observers, sky, rays, maker, search, floorArea, areaOf } from './sky.js?v=2';
 
 const $=i=>document.getElementById(i), V=(x,y,z)=>new THREE.Vector3(x,y,z);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -74,6 +74,19 @@ const add=(p,m,name='')=>{if(!p.length)return null;const g=new THREE.BufferGeome
 const free=g=>{g.traverse(o=>{o.geometry&&o.geometry.dispose();o.material&&o.material.dispose()});g.removeFromParent()};
 const clip=(sl,from,to)=>sl.filter(s=>s[0]<to&&s[1]>from).map(s=>[Math.max(s[0],from),Math.min(s[1],to),s[3]]);
 const everyFloor=(a,b)=>{const f=storey(),o=[];for(let z=Math.ceil((a+.01*f)/f)*f;z<=b+.01*f;z+=f)o.push(z);return o};
+// Where a volume steps back: the edge of the roof below and the foot of the walls above.
+// Steps that fall between two floors are drawn only when they take off a visible part of the plate,
+// and only along the walls that really step.
+const onEdge=(x,y,ps,e)=>ps.some(q=>q.some(r=>r.some((a,i)=>{const b=r[(i+1)%r.length],dx=b[0]-a[0],dy=b[1]-a[1],t=Math.min(1,Math.max(0,((x-a[0])*dx+(y-a[1])*dy)/(dx*dx+dy*dy||1)));return Math.hypot(x-a[0]-t*dx,y-a[1]-t*dy)<e})));
+function apart(ps,other,x,y,z,p){const N=24,e=A.unit==='m'?.15:.5;
+  for(const q of ps)for(const r of q)r.forEach((a,i)=>{const b=r[(i+1)%r.length],at=t=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];let from=null;
+    for(let k=0;k<=N;k++){const free=k<N&&!onEdge(...at((k+.5)/N),other,e);if(free&&from===null)from=k;if(!free&&from!==null){const u=at(from/N),v=at(k/N);p.push(u[0]+x,u[1]+y,z,v[0]+x,v[1]+y,z);from=null}}})}
+function steps(list,x=0,y=0,ok=()=>true){
+  const p=[],f=storey();
+  for(let i=1;i<list.length;i++){const a=list[i-1],b=list[i],z=b[0],A0=areaOf(a[2]),cut=(A0-areaOf(b[2]))/A0,level=Math.abs(z/f-Math.round(z/f))<.01;
+    if(!level&&cut>.025&&ok(z)){apart(a[2],b[2],x,y,z,p);apart(b[2],a[2],x,y,z,p)}
+    if(level&&cut>.001&&ok(z)){lines([a],x,y,()=>[z],false,p);lines([b],x,y,()=>[z],false,p)}}
+  return p}
 const tag=(x,y,z,html,cls='')=>tags.push({p:V(x,y,z),html,cls});
 const fill=(d,gap)=>hatched(tone(d),gap);
 const ground=(reach,c,gap)=>{const x=add([-reach,-reach,-3, reach,-reach,-3, reach,reach,-3, -reach,-reach,-3, reach,reach,-3, -reach,reach,-3],hatched(c,gap));x.castShadow=false;return x};
@@ -91,7 +104,7 @@ function buildMap(){
     const [x,y]=d.at;
     if(d.s===2){const a=flat.length;solid([[0,1,d.lot]],x,y,flat);own.push([a,flat.length,d]);lines([[0,1,d.lot]],x,y,(a,b)=>[b],false,flatInk);continue}
     const k=d.s+'/'+(d.rule||0),g=group[k]??={d,p:[],own:[]},a=g.p.length;
-    solid(d.v,x,y,g.p);g.own.push([a,g.p.length,d]);lines(d.v,x,y,sparse(d),true,ink)}
+    solid(d.v,x,y,g.p);g.own.push([a,g.p.length,d]);const seen=sparse(d),at=new Set();lines(d.v,x,y,(a,b)=>{const o=seen(a,b);o.forEach(z=>at.add(z));return o},true,ink);ink.push(...steps(d.v,x,y,z=>at.has(z)))}
   for(const g of Object.values(group))hits.push({m:add(g.p,fill(g.d,4)),own:g.own});
   if(flat.length){hits.push({m:add(flat,mat(INK)),own});add(flatInk,lin(INK))}
   thin=add(ink,lin(INK,.99))?.material;
@@ -138,9 +151,9 @@ function buildLot(){
     for(const b of B.buildings)if(b.on.includes(d.id)){roof=Math.max(roof,b.h);if(on('ex'))add(lines([[0,b.h,b.p]],-x,-y,(a,z)=>[z]),lin(INK))}}
   if(d.sl){
     const l=clip(M.sl,0,Math.min(to,M.cap));
-    if(on('far')){add(solid(l),hatched(PINK),'far').receiveShadow=false;add(lines(l,0,0,everyFloor),lin(INK));add(lines(l.slice(-1),0,0,(a,b)=>[b],false),lin(INK))}
+    if(on('far')){add(solid(l),hatched(PINK),'far').receiveShadow=false;add(lines(l,0,0,everyFloor),lin(INK));add(lines(l.slice(-1),0,0,(a,b)=>[b],false),lin(INK));add(steps(l),lin(INK))}
     if(on('env')&&d.top){const e=clip(d.sl,on('far')&&!alt?d.cap:0,to),k=storey()*5;
-      if(e.length){add(solid(e),mat(PINK,.05),'env');add(lines(e,0,0,(a,b)=>everyFloor(a,b).filter(z=>Math.abs(z/k-Math.round(z/k))<.01||z===to)),lin(PINK,.6))}}
+      if(e.length){add(solid(e),mat(PINK,.05),'env');add(lines(e,0,0,(a,b)=>everyFloor(a,b).filter(z=>Math.abs(z/k-Math.round(z/k))<.01||z===to)),lin(PINK,.6));add(steps(e),lin(PINK,.6))}}
     for(const s of d.st)tag(s.p[0]+s.o[0]*s.w*.5,s.p[1]+s.o[1]*s.w*.5,0,`${s.n?esc(s.n)+'<br>':''}${s.m?'about ':''}${len(s.w)} wide`);
     if(on('ray')&&d.obs){const o=sky(clip(M.sl,0,M.cap).map(s=>[s[0],s[1],0,s[2]]),d.obs).at,open=[],shut=[],far=300*(A.unit==='m'?FT:1);
       for(const q of rays(clip(M.sl,0,M.cap).map(s=>[s[0],s[1],0,s[2]]),o)){const hit=q.hit<Infinity,c=Math.cos(q.alt),t=hit?q.hit/c:far;(hit?shut:open).push(o.x,o.y,o.z,o.x+q.x*c*t,o.y+q.y*c*t,o.z+Math.sin(q.alt)*t)}
@@ -179,7 +192,7 @@ const corner=()=>{const st=cur?.st;if(!st)return-135;let n=0,e=0;for(const s of 
 const VIEWS={Axo:[0,32],Plan:[-90,90],South:[-90,0],West:[180,0],North:[90,0],East:[0,0]};
 let view='Axo';
 function look(name){
-  view=name;
+  view=name;show();
   const ev=VIEWS[name][1],az=name==='Axo'?(cur?corner():-120):VIEWS[name][0],a=(az*Math.PI/180)-turn(),e=Math.min(ev,89.9)*Math.PI/180,ce=Math.cos(e),se=Math.sin(e),asp=stage.clientWidth/stage.clientHeight;
   const dir=V(Math.cos(a)*ce,Math.sin(a)*ce,se),t=V(0,0,0);
   if(cur){const k=A.unit==='m'?FT:1,top=Math.max(cur.sl?mass().cap:0,on('ex')?roofOf(cur):0,on('env')?cur.top||0:0,60*k),rad=Math.sqrt(cur.area||4000*k*k)*.95;
@@ -191,10 +204,16 @@ function look(name){
     if(se>.1)t.addScaledVector(dir,-t.z/se)}
   placeSun(a-70*Math.PI/180,cur?A.near*2:5600*(A.unit==='m'?FT:1));O.target.copy(t);ortho.zoom=1;ortho.position.copy(t).addScaledVector(dir,cur?3000:12000);
   persp.position.copy(t).addScaledVector(dir,half/Math.tan(16*Math.PI/180)*1.08);O.update();draw()}
+// Axo, plan and the elevations are parallel projections; only the perspective view has a vanishing point.
+function project(go){
+  if(go===(cam===persp))return;
+  const dir=V().subVectors(cam.position,O.target).normalize();
+  if(go)persp.position.copy(O.target).addScaledVector(dir,half/ortho.zoom/Math.tan(16*Math.PI/180));
+  else{half=cam.position.distanceTo(O.target)*Math.tan(16*Math.PI/180);ortho.zoom=1;ortho.position.copy(O.target).addScaledVector(dir,cur?3000:12000)}
+  cam=go?persp:ortho;O.object=cam;O.update();draw()}
+const show=()=>{for(const b of $('views').children)b.setAttribute('aria-pressed',b.id==='pp'?cam===persp:b.dataset.v===view&&cam===ortho)};
 $('views').innerHTML=Object.keys(VIEWS).map(v=>`<button type="button" data-v="${v}"${VIEWS[v][1]?'':` title="Seen from the ${v.toLowerCase()}"`}>${v.toLowerCase()}</button>`).join('')+'<button type="button" id="pp" aria-pressed="false">perspective</button>';
-$('views').addEventListener('click',e=>{const v=e.target.dataset.v;if(v)look(v);if(e.target.id==='pp'){const go=cam===ortho,dir=V().subVectors(cam.position,O.target).normalize();
-  if(go){persp.position.copy(O.target).addScaledVector(dir,half/ortho.zoom/Math.tan(16*Math.PI/180))}else{half=cam.position.distanceTo(O.target)*Math.tan(16*Math.PI/180);ortho.zoom=1;ortho.position.copy(O.target).addScaledVector(dir,cur?3000:12000)}
-  cam=go?persp:ortho;O.object=cam;e.target.setAttribute('aria-pressed',go);O.update();draw()}});
+$('views').addEventListener('click',e=>{const v=e.target.dataset.v;if(v){project(false);look(v)}if(e.target.id==='pp'){project(cam===ortho);show()}});
 
 /* ---------- panel ---------- */
 const plate=(d,z)=>{const s=mass().sl.find(s=>z>s[0]+.001&&z<=s[1]+.001);return s?s[2]:0};

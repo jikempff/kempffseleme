@@ -124,7 +124,7 @@
       width: var(--sw);
       min-width: var(--sw);
       height: 100vh;
-      padding: clamp(24px, 3vw, 36px) clamp(20px, 2.5vw, 32px) clamp(24px, 3vw, 36px) clamp(24px, 3vw, 40px);
+      padding: clamp(24px, 3vw, 36px) clamp(20px, 2.5vw, 32px) clamp(24px, 3vw, 36px) calc(env(safe-area-inset-left, 0px) + clamp(24px, 3vw, 40px));
       display: flex;
       flex-direction: column;
       align-items: flex-start;
@@ -549,15 +549,19 @@
     }
     .play-container {
       position: fixed;
-      top: calc(-1 * env(safe-area-inset-top, 0px));
-      left: calc(-1 * env(safe-area-inset-left, 0px));
-      right: calc(-1 * env(safe-area-inset-right, 0px));
-      bottom: calc(-1 * env(safe-area-inset-bottom, 0px));
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
       z-index: 0;
     }
+    /* The drawing runs past the safe areas to the screen edges; the controls stay inside them */
     #play-canvas {
-      width: 100%;
-      height: 100%;
+      position: absolute;
+      top: calc(-1 * env(safe-area-inset-top, 0px));
+      left: calc(-1 * env(safe-area-inset-left, 0px));
+      width: calc(100% + env(safe-area-inset-left, 0px) + env(safe-area-inset-right, 0px));
+      height: calc(100% + env(safe-area-inset-top, 0px) + env(safe-area-inset-bottom, 0px));
       display: block;
       cursor: crosshair;
       touch-action: none;
@@ -571,7 +575,7 @@
     @keyframes playPulse { from { opacity: 1; } to { opacity: 0.35; } }
     .play-switch {
       position: absolute;
-      bottom: 20px;
+      bottom: calc(env(safe-area-inset-bottom, 0px) + 20px);
       display: flex;
       align-items: center;
       gap: 8px;
@@ -587,14 +591,14 @@
       cursor: pointer;
       transition: background 0.25s ease, transform 0.25s cubic-bezier(0.25, 0.46, 0.45, 0.94);
     }
-    .play-switch-next { right: 20px; }
-    .play-switch-prev { left: 20px; }
+    .play-switch-next { right: calc(env(safe-area-inset-right, 0px) + 20px); }
+    .play-switch-prev { left: calc(env(safe-area-inset-left, 0px) + 20px); }
     .play-switch:hover { background: var(--soft); transform: translateY(-2px); }
     .play-switch svg { stroke: var(--bg); }
 
     .play-info {
       position: absolute;
-      bottom: 20px;
+      bottom: calc(env(safe-area-inset-bottom, 0px) + 20px);
       left: 50%;
       transform: translateX(-50%);
       pointer-events: none;
@@ -608,7 +612,7 @@
     .play-slider {
       position: absolute;
       z-index: 1;
-      bottom: 72px;
+      bottom: calc(env(safe-area-inset-bottom, 0px) + 72px);
       left: 50%;
       transform: translateX(-50%);
       width: 180px;
@@ -760,7 +764,7 @@
         width: 100%;
         min-width: 0;
         height: auto;
-        padding: 28px 28px 24px;
+        padding: 28px 28px 24px calc(env(safe-area-inset-left, 0px) + 28px);
       }
       .content { flex: 1; height: auto; overflow: visible; padding: calc(env(safe-area-inset-top, 0px) + 28px) 28px calc(env(safe-area-inset-bottom, 0px) + 48px); }
       .bio-grid { grid-template-columns: 1fr 1fr; }
@@ -770,11 +774,14 @@
     /* ── Short windows and phones in landscape: scale the sidebar to the height
        so it is never cut off and stays clear of the play buttons ── */
     @media (max-height: 720px) and (min-width: 541px) {
-      .sidebar { --nav-size: min(clamp(1.8rem, 3.2vw, 3.8rem), 4.9vh); padding-top: 2vh; padding-bottom: 2vh; }
-      .logo-btn { margin-bottom: 3vh; }
-      .logo-btn svg { width: 9vh; height: 9vh; }
-      .contact-link { margin-top: 2vh; }
-      .social-icons { margin-top: 3vh; }
+      /* 1% of the visible height above the home bar */
+      .sidebar { --vh: calc((100dvh - env(safe-area-inset-bottom, 0px)) / 100); }
+      .sidebar { --nav-size: min(clamp(1.8rem, 3.2vw, 3.8rem), calc(4.9 * var(--vh))); padding-top: calc(2 * var(--vh)); padding-bottom: calc(2 * var(--vh)); }
+      .logo-btn { margin-bottom: calc(3 * var(--vh)); }
+      .logo-btn svg { width: calc(9 * var(--vh)); height: calc(9 * var(--vh)); }
+      .contact-link { margin-top: calc(2 * var(--vh)); }
+      .social-icons { margin-top: calc(3 * var(--vh)); }
+      .play-switch, .play-info { bottom: max(20px, calc(env(safe-area-inset-bottom, 0px) + 4px)); }
       .social-icons svg { width: 16px; height: 16px; }
     }
 

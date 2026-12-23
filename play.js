@@ -35,6 +35,7 @@ function forPointer(text) {
   if (!isCoarse()) return text;
   return text
     .replace(/double-click/g, 'double-tap')
+    .replace(/drag slider to/g, 'drag up or down to')
     .replace(/move cursor to/g, 'drag to')
     .replace(/move to/g, 'drag to')
     .replace(/x-axis:/g, 'drag sideways:')
@@ -94,17 +95,19 @@ function initPlay() {
   // "cursor" just like a mouse does. touch-action:none (CSS) stops the page
   // from scrolling or zooming while drawing.
   function setFromEvent(e) {
-    var r = canvas.getBoundingClientRect();
-    mouse.x = (e.clientX - r.left) / r.width * 2 - 1;
-    mouse.y = -((e.clientY - r.top) / r.height) * 2 + 1;
+    pointerNdc(e, mouse);
     wake();
   }
   canvas.addEventListener('pointermove', setFromEvent);
   canvas.addEventListener('pointerdown', function(e) {
     setFromEvent(e);
+    held = true;
     if (e.pointerType !== 'mouse' && canvas.setPointerCapture) {
       try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
     }
+  });
+  ['pointerup', 'pointercancel'].forEach(function(type) {
+    window.addEventListener(type, function() { held = false; });
   });
   canvas.addEventListener('pointerleave', function(e) {
     // A finger lifting should leave the effect where it was; a mouse leaving resets
@@ -134,17 +137,117 @@ function initPlay() {
   });
   canvas.addEventListener('keyup', wake);
   window.addEventListener('keydown', wake);
-  window.addEventListener('resize', function() { resize(); wake(); });
+  var wasPortrait = isPortrait();
+  window.addEventListener('resize', function() {
+    resize(); wake();
+    // The city is laid out for the shape of the screen, so turning the phone redraws it
+    if (isPortrait() !== wasPortrait) {
+      wasPortrait = !wasPortrait;
+      if (animId != null && toys[currentToy] === createSunCity) startToy(currentToy);
+    }
+  });
   if (reduceMotionQuery && reduceMotionQuery.addEventListener) reduceMotionQuery.addEventListener('change', wake);
 
   toys = [createGridshell, createBrickWall, createSunCity, createWaveGrid, createRelaxMesh, createLSystem, createSwarm, createStack, createIsovist, createVoronoi, createLife, createSection];
+  // On these a finger would hide what it points at, so the point sits just above it
+  createSwarm.lift = createIsovist.lift = createGridshell.lift = 56;
   startToy(0);
 }
 
+// Setting the size clears and reallocates the drawing buffer, so only do it on a real change
+var sizeW = 0, sizeH = 0;
 function resize() {
   if (!canvas || !renderer) return;
   var w = canvas.clientWidth, h = canvas.clientHeight;
+  if (w === sizeW && h === sizeH) return;
+  sizeW = w; sizeH = h;
+  freeRectCache = null;
   renderer.setSize(w, h, false);
+}
+
+// Pointer position in normalized device coords
+var held = false;
+function pointerNdc(e, out) {
+  var r = canvas.getBoundingClientRect();
+  var lift = e.pointerType !== 'mouse' && toys[currentToy] ? toys[currentToy].lift || 0 : 0;
+  out.x = (e.clientX - r.left) / r.width * 2 - 1;
+  out.y = Math.min(1, -((e.clientY - lift - r.top) / r.height) * 2 + 1);
+}
+
+function isPortrait() { return canvas.clientWidth < canvas.clientHeight; }
+// Phones either way up, and upright tablets
+function isCompact() { return isPortrait() || canvas.clientHeight <= 540; }
+
+// The part of the canvas, in pixels, left free by the logo or sidebar and the bottom controls
+var freeRectCache = null;
+function freeRect() {
+  if (freeRectCache) return freeRectCache;
+  var c = canvas.getBoundingClientRect(), narrow = window.innerWidth <= 540;
+  var left = c.left + (narrow ? 14 : 24), right = c.right - (narrow ? 14 : 48), top = c.top + 48;
+  if (narrow) {
+    top = document.querySelector('.mobile-logo').getBoundingClientRect().bottom + 14;
+  } else {
+    // The sidebar box is wider than its text, so measure the visible links instead
+    var links = document.querySelectorAll('.sidebar nav a, .sidebar .social-icons a, .sidebar .logo-btn');
+    for (var i = 0; i < links.length; i++) left = Math.max(left, links[i].getBoundingClientRect().right + 48);
+  }
+  // Two lines of instructions fit under the drawing, so it does not jump when the text wraps
+  var bottom = document.querySelector('.play-info').getBoundingClientRect().bottom - 76;
+  if (sliderEl) bottom = Math.min(bottom, sliderEl.getBoundingClientRect().top - 8);
+  freeRectCache = { x0: left - c.left, x1: right - c.left, y0: top - c.top, y1: bottom - c.top };
+  return freeRectCache;
+}
+
+// Fit a drawing into the free area: half its width, and how far it reaches above and below the centre
+function fitCam(cam, halfW, up, down) {
+  var f = freeRect(), w = canvas.clientWidth, h = canvas.clientHeight;
+  var u = Math.max(2 * halfW / (f.x1 - f.x0), (up + down) / (f.y1 - f.y0));
+  cam.left = -(f.x0 + f.x1) / 2 * u;
+  cam.right = cam.left + w * u;
+  cam.top = (up - down) / 2 + (f.y0 + f.y1) / 2 * u;
+  cam.bottom = cam.top - h * u;
+}
+
+// Camera for the toys that share a square footprint. On an upright screen it looks from
+// higher up, so the square fills more of the height, and the whole footprint stays in view.
+var PORTRAIT_TILT = 50 * Math.PI / 180;
+function footprintCam(cam, baseFrustum, half, height) {
+  var portrait = isPortrait();
+  cam.position.set(500, portrait ? 500 * Math.SQRT2 * Math.tan(PORTRAIT_TILT) : 500, 500);
+  cam.lookAt(0, 0, 0);
+  if (portrait) {
+    var d = half * Math.SQRT2 * Math.sin(PORTRAIT_TILT);
+    fitCam(cam, half * Math.SQRT2, d + height * Math.cos(PORTRAIT_TILT), d);
+  } else setCamFrustum(cam, baseFrustum, canvas.clientWidth / canvas.clientHeight);
+  cam.updateProjectionMatrix();
+}
+
+// Where the pointer meets a plane of the scene; the origin while nobody is pointing
+var pickRay = null, pickHit = null, pickNdc = null;
+function pointOn(cam, plane) {
+  if (!pickRay) { pickRay = new THREE.Raycaster(); pickHit = new THREE.Vector3(); pickNdc = new THREE.Vector2(); }
+  if (mouse.x || mouse.y) {
+    pickRay.setFromCamera(pickNdc.set(mouse.x, mouse.y), cam);
+    if (pickRay.ray.intersectPlane(plane, pickHit)) return pickHit;
+  }
+  return pickHit.set(0, 0, 0);
+}
+
+// Many equal boxes with ink edges in two draw calls. The edges are line segments drawn
+// with the same instance matrices as the faces.
+function instancedBoxes(scene, geo, count, fillMat, lineMat) {
+  var fills = new THREE.InstancedMesh(geo, fillMat, count);
+  var edgeGeo = new THREE.EdgesGeometry(geo);
+  var edges = new THREE.InstancedMesh(edgeGeo, lineMat, count);
+  edges.isMesh = false; edges.isLine = true; edges.isLineSegments = true;
+  edges.instanceMatrix = fills.instanceMatrix;
+  fills.frustumCulled = edges.frustumCulled = false;
+  scene.add(fills, edges);
+  return {
+    set: function(i, matrix) { fills.setMatrixAt(i, matrix); },
+    update: function() { fills.instanceMatrix.needsUpdate = true; },
+    dispose: function() { fills.dispose(); edges.dispose(); geo.dispose(); edgeGeo.dispose(); fillMat.dispose(); lineMat.dispose(); }
+  };
 }
 
 // Portrait-aware frustum: 'fill' zooms out for dense/tiling content,
@@ -191,6 +294,9 @@ function startToy(index) {
   lastInput = performance.now();
   cleanupToy();
   currentToy = index;
+  // A lifted finger leaves the pointer where it was; the next toy starts fresh
+  if (isCoarse()) { mouse.x = 0; mouse.y = 0; }
+  freeRectCache = null;
   var nextLabel = document.querySelector('.play-switch-label-next');
   var prevLabel = document.querySelector('.play-switch-label-prev');
   var titleEl = document.getElementById('play-title');
@@ -244,27 +350,18 @@ function createBrickWall() {
   var sun = drawKit.light(scene, 0, true);
   drawKit.placeSun(sun, 1.15, 0.75, 500);
 
+  var boxes = instancedBoxes(scene, new THREE.BoxGeometry(bw, bh, bd), rows * cols, fillMat, lineMat);
+  var mtx = new THREE.Matrix4(), wall = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
   for (var row = 0; row < rows; row++) {
     var offset = (row % 2) * (bw + gap) / 2;
     for (var col = 0; col < cols; col++) {
-      var geo = new THREE.BoxGeometry(bw, bh, bd);
-      var fill = new THREE.Mesh(geo, fillMat);
-      var edges = new THREE.EdgesGeometry(geo);
-      var outline = new THREE.LineSegments(edges, lineMat);
-
-      var group = new THREE.Group();
-      group.add(fill);
-      group.add(outline);
-      group.position.x = col * (bw + gap) + offset - (cols * (bw + gap)) / 2;
-      group.position.y = row * (bh + gap) - (rows * (bh + gap)) / 2;
-      group.position.z = 0;
-      group.userData.baseX = group.position.x;
-      group.userData.baseY = group.position.y;
-      group.userData.col = col;
-      group.userData.row = row;
-      group.userData.rotY = 0;
-      scene.add(group);
-      bricks.push(group);
+      var brick = {
+        x: col * (bw + gap) + offset - (cols * (bw + gap)) / 2,
+        y: row * (bh + gap) - (rows * (bh + gap)) / 2,
+        rot: 0
+      };
+      boxes.set(bricks.length, mtx.makeTranslation(brick.x, brick.y, 0));
+      bricks.push(brick);
     }
   }
 
@@ -273,22 +370,18 @@ function createBrickWall() {
     var w2 = canvas.clientWidth, h2 = canvas.clientHeight;
     var a2 = w2 / h2;
 
-    var wallW = cols * (bw + gap);
-    var wallH = rows * (bh + gap);
-    var mx = mouse.x * wallW / 2;
-    var my = mouse.y * wallH / 2;
-
+    var p = pointOn(cam, wall), radius = 60, moved = false;
     for (var i = 0; i < bricks.length; i++) {
       var b = bricks[i];
-      var dx = b.userData.baseX - mx;
-      var dy = b.userData.baseY - my;
-      var dist = Math.sqrt(dx * dx + dy * dy);
-      var radius = 60;
-      var influence = Math.max(0, 1 - dist / radius);
-      var targetRot = influence * Math.PI * 0.5;
-      b.userData.rotY += (targetRot - b.userData.rotY) * 0.08;
-      b.rotation.y = b.userData.rotY;
+      var dx = b.x - p.x, dy = b.y - p.y;
+      var influence = Math.max(0, 1 - Math.sqrt(dx * dx + dy * dy) / radius);
+      var turn = (influence * Math.PI * 0.5 - b.rot) * 0.08;
+      if (Math.abs(turn) < 0.00005) continue;
+      b.rot += turn;
+      boxes.set(i, mtx.makeRotationY(b.rot).setPosition(b.x, b.y, 0));
+      moved = true;
     }
+    if (moved) boxes.update();
 
     setCamFrustum(cam, frustum, a2, 'fill');
     cam.updateProjectionMatrix();
@@ -297,7 +390,7 @@ function createBrickWall() {
   }
   animate();
 
-  createBrickWall.cleanup = function() { drawKit.reset(); scene.clear(); bricks.length = 0; };
+  createBrickWall.cleanup = function() { drawKit.reset(); boxes.dispose(); scene.clear(); bricks.length = 0; };
 }
 
 function convexHull(points) {
@@ -383,13 +476,22 @@ function createSunCity() {
 
   var buildings = [];
   var streetW = 20;
-  var gridCount = 8;
+  var gridX = 8, gridZ = 8;
   var blockW = 36, blockD = 36;
-  var totalW = gridCount * (blockW + streetW);
-  var offX = -totalW / 2, offZ = -totalW / 2;
+  // On phones the city is as many whole blocks as fit the free area
+  var fitted = isCompact();
+  if (fitted) {
+    var free = freeRect(), fw = free.x1 - free.x0, fh = free.y1 - free.y0;
+    var px = Math.max(44, Math.min(fw, fh) / 5.3);
+    gridX = Math.max(3, Math.round(fw / px));
+    gridZ = Math.max(3, Math.floor(fh / (fw / gridX)));
+  }
+  var halfX = gridX * (blockW + streetW) / 2, halfZ = gridZ * (blockD + streetW) / 2;
+  var offX = -halfX, offZ = -halfZ;
+  if (fitted) { offX += streetW / 2; offZ += streetW / 2; }
 
-  for (var bi = 0; bi < gridCount; bi++) {
-    for (var bj = 0; bj < gridCount; bj++) {
+  for (var bi = 0; bi < gridX; bi++) {
+    for (var bj = 0; bj < gridZ; bj++) {
       var bkCX = offX + bi * (blockW + streetW) + blockW / 2;
       var bkCZ = offZ + bj * (blockD + streetW) + blockD / 2;
       if (Math.random() < 0.08) continue; // occasional empty block
@@ -537,7 +639,8 @@ function createSunCity() {
 
     var w2 = canvas.clientWidth, h2 = canvas.clientHeight;
     var a2 = w2 / h2;
-    setCamFrustum(cam, frustum, a2);
+    if (fitted) fitCam(cam, halfX, halfZ, halfZ);
+    else setCamFrustum(cam, frustum, a2);
     cam.updateProjectionMatrix();
     resize();
     renderer.sortObjects = false;
@@ -567,7 +670,8 @@ function createWaveGrid() {
   cam.position.set(500, 500, 500);
   cam.lookAt(0, 0, 0);
 
-  var gridN = 50;
+  // Fewer, larger cubes on phones, where 50 a side would turn into a grey blur
+  var gridN = isCompact() ? 30 : 50, scale = 50 / gridN;
   var spacing = GRID_EXTENT * 2 / gridN;
   var columns = [];
   var startOff = -GRID_EXTENT;
@@ -578,23 +682,11 @@ function createWaveGrid() {
   var sun = drawKit.light(scene, 0, true);
   drawKit.placeSun(sun, 1.15, 0.8, 600);
 
+  var boxes = instancedBoxes(scene, new THREE.BoxGeometry(cubeSize, cubeSize, cubeSize), gridN * gridN, fillMat, lineMat);
+  var mtx = new THREE.Matrix4(), ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   for (var gx = 0; gx < gridN; gx++) {
     for (var gz = 0; gz < gridN; gz++) {
-      var geo = new THREE.BoxGeometry(cubeSize, cubeSize, cubeSize);
-      var fill = new THREE.Mesh(geo, fillMat);
-      var edges = new THREE.EdgesGeometry(geo);
-      var outline = new THREE.LineSegments(edges, lineMat);
-
-      var group = new THREE.Group();
-      group.add(fill);
-      group.add(outline);
-      group.position.x = startOff + gx * spacing + spacing / 2;
-      group.position.z = startOff + gz * spacing + spacing / 2;
-      group.userData.gx = gx;
-      group.userData.gz = gz;
-      group.userData.targetY = 0;
-      scene.add(group);
-      columns.push(group);
+      columns.push({ gx: gx * scale, gz: gz * scale, x: startOff + (gx + 0.5) * spacing, y: 0, z: startOff + (gz + 0.5) * spacing });
     }
   }
 
@@ -603,31 +695,29 @@ function createWaveGrid() {
   function animate() {
     animId = frame(animate);
     time += 0.02;
-    var mx = (mouse.x * 0.5 + 0.5) * gridN;
-    var my = (mouse.y * 0.5 + 0.5) * gridN;
+    // The wave starts under the pointer; its numbers are in fiftieths of the footprint
+    var p = pointOn(cam, ground);
+    var mx = (p.x + GRID_EXTENT) / 10, mz = (p.z + GRID_EXTENT) / 10;
 
     for (var i = 0; i < columns.length; i++) {
       var c = columns[i];
-      var dx = c.userData.gx - mx;
-      var dz = c.userData.gz - my;
+      var dx = c.gx - mx;
+      var dz = c.gz - mz;
       var dist = Math.sqrt(dx * dx + dz * dz);
       var wave = Math.sin(dist * 0.4 - time * 3) * Math.max(0, 1 - dist / 20) * 50;
-      var ambient = Math.sin(c.userData.gx * 0.3 + time) * Math.cos(c.userData.gz * 0.3 + time * 0.7) * 6;
-      c.userData.targetY = wave + ambient;
-      c.position.y += (c.userData.targetY - c.position.y) * 0.1;
-      c.scale.y = 1 + Math.abs(c.position.y) / 25;
+      var ambient = Math.sin(c.gx * 0.3 + time) * Math.cos(c.gz * 0.3 + time * 0.7) * 6;
+      c.y += (wave + ambient - c.y) * 0.1;
+      boxes.set(i, mtx.makeScale(1, 1 + Math.abs(c.y) / 25, 1).setPosition(c.x, c.y, c.z));
     }
+    boxes.update();
 
-    var w2 = canvas.clientWidth, h2 = canvas.clientHeight;
-    var a2 = w2 / h2;
-    setCamFrustum(cam, frustum, a2);
-    cam.updateProjectionMatrix();
+    footprintCam(cam, frustum, GRID_EXTENT, 0);
     resize();
     renderer.render(scene, cam);
   }
   animate();
 
-  createWaveGrid.cleanup = function() { drawKit.reset(); scene.clear(); columns.length = 0; };
+  createWaveGrid.cleanup = function() { drawKit.reset(); boxes.dispose(); scene.clear(); columns.length = 0; };
 }
 
 // === TOY 4: DYNAMIC RELAXATION MESH (isometric, matched domain with wave) ===
@@ -692,6 +782,20 @@ function createRelaxMesh() {
     load = sliderEl.value / 100;
     wake();
   });
+  freeRectCache = null;
+  // On a touch screen the drawing itself works as the slider: drag up for more load
+  var dragY = null, dragLoad = 0;
+  var onDown = function(e) { if (e.pointerType !== 'mouse') { dragY = e.clientY; dragLoad = load; } };
+  var onMove = function(e) {
+    if (dragY === null) return;
+    load = Math.max(0, Math.min(1, dragLoad + (dragY - e.clientY) / (canvas.clientHeight * 0.4)));
+    sliderEl.value = String(Math.round(load * 100));
+  };
+  var onUp = function() { dragY = null; };
+  canvas.addEventListener('pointerdown', onDown);
+  canvas.addEventListener('pointermove', onMove);
+  window.addEventListener('pointerup', onUp);
+  window.addEventListener('pointercancel', onUp);
 
   var stiffness = 0.5;
   var damping = 0.9;
@@ -737,16 +841,18 @@ function createRelaxMesh() {
     for (var step = 0; step < 4; step++) simulate();
     updateLines();
 
-    var w2 = canvas.clientWidth, h2 = canvas.clientHeight;
-    var a2 = w2 / h2;
-    setCamFrustum(cam, frustum, a2);
-    cam.updateProjectionMatrix();
+    footprintCam(cam, frustum, GRID_EXTENT, 120);
     resize();
     renderer.render(scene, cam);
   }
   animate();
 
   createRelaxMesh.cleanup = function() {
+    canvas.removeEventListener('pointerdown', onDown);
+    canvas.removeEventListener('pointermove', onMove);
+    window.removeEventListener('pointerup', onUp);
+    window.removeEventListener('pointercancel', onUp);
+    lineGeo.dispose(); lineMat.dispose();
     scene.clear();
     nodes.length = 0;
     springs.length = 0;
@@ -768,13 +874,13 @@ function createLSystem() {
   cam.lookAt(0, 0, 0);
 
   var treeGroup = new THREE.Group();
-  var w0 = canvas.clientWidth, h0 = canvas.clientHeight;
-  treeGroup.position.y = -adaptFrustum(frustum, w0 / h0) * 0.85;
   scene.add(treeGroup);
 
   var lineMat = new THREE.LineBasicMaterial({ color: '#000000' });
+  // The last generation has a quarter of a million twigs: too fine and too heavy for a phone
   var iterations = 2;
-  var maxIterations = 6;
+  var maxIterations = isCompact() ? 5 : 6;
+  var bounds = null;
   var baseAngle = 22 + Math.random() * 10;
 
   function generateString(n) {
@@ -792,7 +898,8 @@ function createLSystem() {
   }
 
   function drawTree(str, angle, initLen) {
-    while (treeGroup.children.length > 0) treeGroup.remove(treeGroup.children[0]);
+    disposeGroup(treeGroup);
+    treeGroup.clear();
 
     var stack = [];
     var x = 0, y = 0, dir = Math.PI / 2;
@@ -826,6 +933,8 @@ function createLSystem() {
       geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
       var lines = new THREE.LineSegments(geo, lineMat);
       treeGroup.add(lines);
+      geo.computeBoundingBox();
+      bounds = geo.boundingBox;
     }
   }
 
@@ -852,12 +961,27 @@ function createLSystem() {
     var a2 = w2 / h2;
     setCamFrustum(cam, frustum, a2);
     cam.updateProjectionMatrix();
+    if (isCompact() && bounds) {
+      // Every generation fills the free area, standing on its lower edge
+      var f = freeRect(), u = (cam.right - cam.left) / w2;
+      var k = Math.min((f.x1 - f.x0) * u / (bounds.max.x - bounds.min.x), (f.y1 - f.y0) * u / (bounds.max.y - bounds.min.y));
+      // In line with the title where there is room, otherwise in the middle of the free area
+      var half = (bounds.max.x - bounds.min.x) * k / 2 / u;
+      var mid = w2 / 2 - half >= f.x0 && w2 / 2 + half <= f.x1 ? w2 / 2 : (f.x0 + f.x1) / 2;
+      treeGroup.scale.setScalar(k);
+      treeGroup.position.x = cam.left + mid * u - (bounds.min.x + bounds.max.x) / 2 * k;
+      treeGroup.position.y = cam.top - f.y1 * u - bounds.min.y * k;
+    } else {
+      treeGroup.scale.setScalar(1);
+      treeGroup.position.set(0, -adaptFrustum(frustum, a2) * 0.85, 0);
+    }
     resize();
     renderer.render(scene, cam);
   }
   animate();
 
   createLSystem.cleanup = function() {
+    disposeGroup(treeGroup); lineMat.dispose();
     canvas.removeEventListener('click', clickHandler);
     scene.clear();
   };
@@ -869,7 +993,7 @@ function createSwarm() {
   scene.background = new THREE.Color('#ffffff');
 
   var w = canvas.clientWidth, h = canvas.clientHeight;
-  var frustum = 200;
+  var frustum = isPortrait() ? 150 : 200;
   var aspect = w / h;
   var cam = new THREE.OrthographicCamera(
     -frustum * aspect, frustum * aspect, frustum, -frustum, 1, 1000
@@ -878,6 +1002,7 @@ function createSwarm() {
   cam.lookAt(0, 0, 0);
 
   var numParticles = 80;
+  var touch = isCoarse(), time = 0, ax = 0, ay = 0;
   var particles = [];
   var particleMeshes = [];
   var trails = [];
@@ -907,7 +1032,7 @@ function createSwarm() {
     });
 
     var trailGeo = new THREE.BufferGeometry();
-    var trailPositions = new Float32Array(20 * 3);
+    var trailPositions = new Float32Array(10 * 3);
     trailGeo.setAttribute('position', new THREE.BufferAttribute(trailPositions, 3));
     var trailMat = new THREE.LineBasicMaterial({ color: '#000000', transparent: true, opacity: 0.15 });
     var trailLine = new THREE.Line(trailGeo, trailMat);
@@ -921,8 +1046,15 @@ function createSwarm() {
     var a2 = w2 / h2;
 
     var af = adaptFrustum(frustum, a2, 'fill');
-    var ax = mouse.x * af * a2;
-    var ay = mouse.y * af;
+    // With no finger on the glass the attractor wanders, so the swarm keeps moving
+    if (touch && !held && performance.now() - lastInput > 1200) {
+      time += 0.012;
+      ax += (Math.sin(time * 1.3) * af * a2 * 0.7 - ax) * 0.03;
+      ay += (Math.sin(time) * af * 0.45 - ay) * 0.03;
+    } else {
+      ax = mouse.x * af * a2;
+      ay = mouse.y * af;
+    }
     attractor.position.set(ax, ay, 1);
 
     for (var i = 0; i < particles.length; i++) {
@@ -994,6 +1126,16 @@ function setInstructions(text) {
   var el = document.getElementById('play-instructions');
   if (el) el.textContent = forPointer(text);
 }
+// Two quick taps in the same place; two quick strokes do not count
+function doubleTap() {
+  var last = 0, x = 0, y = 0;
+  return function(e) {
+    var now = performance.now();
+    if (now - last < 320 && Math.hypot(e.clientX - x, e.clientY - y) < 30) { last = 0; return true; }
+    last = now; x = e.clientX; y = e.clientY;
+    return false;
+  };
+}
 function boxWithEdges(w, h, d, fillMat, lineMat) {
   var geo = new THREE.BoxGeometry(w, h, d);
   var g = new THREE.Group();
@@ -1015,9 +1157,7 @@ function writeBest(key, v) {
 function trackPointer(onMove, onDown) {
   var state = { x: 0, y: 0, down: false, moved: false };
   function update(e) {
-    var r = canvas.getBoundingClientRect();
-    state.x = (e.clientX - r.left) / r.width * 2 - 1;
-    state.y = -((e.clientY - r.top) / r.height) * 2 + 1;
+    pointerNdc(e, state);
     state.moved = true;
   }
   var move = function(e) { update(e); if (onMove) onMove(state, e); };
@@ -1026,12 +1166,14 @@ function trackPointer(onMove, onDown) {
   canvas.addEventListener('pointermove', move);
   canvas.addEventListener('pointerdown', down);
   window.addEventListener('pointerup', up);
+  window.addEventListener('pointercancel', up);
   var prevTouch = canvas.style.touchAction;
   canvas.style.touchAction = 'none';
   state.dispose = function() {
     canvas.removeEventListener('pointermove', move);
     canvas.removeEventListener('pointerdown', down);
     window.removeEventListener('pointerup', up);
+    window.removeEventListener('pointercancel', up);
     canvas.style.touchAction = prevTouch;
   };
   return state;
@@ -1050,6 +1192,8 @@ function createStack() {
   var sun = drawKit.light(scene, 240);
 
   var H = 12, SIZE = 110, RANGE = 160, GRAVITY = 520;
+  // A shorter swing on upright screens lets the tower be drawn larger
+  if (isPortrait()) RANGE = 120;
   var blocks, moving, falling, current, t, over, camY, perfect, best, score;
   var world = new THREE.Group();
   scene.add(world);
@@ -1244,7 +1388,8 @@ function createStack() {
     drawKit.placeSun(sun, 1.15, 0.85, 600, camY - 60);
 
     var w2 = canvas.clientWidth, h2 = canvas.clientHeight;
-    setCamFrustum(cam, frustum, w2 / h2, 'fill');
+    if (isPortrait()) fitCam(cam, (RANGE + SIZE) * Math.SQRT1_2, 60, 180);
+    else setCamFrustum(cam, frustum, w2 / h2, 'fill');
     cam.updateProjectionMatrix();
     resize();
     renderer.render(scene, cam);
@@ -1326,17 +1471,9 @@ function createIsovist() {
 
   // Free screen area (in world units) left by the sidebar and the bottom controls
   function freeArea() {
-    var cw = canvas.clientWidth, ch = canvas.clientHeight, a = cw / ch;
-    var af = adaptFrustum(frustum, a, 'fill');
-    var u = af * 2 / ch;
-    var left = 24, right = cw - (cw > 760 ? 48 : 24), topPx = cw > 760 ? 48 : 24, bottom = ch - (cw > 760 ? 96 : 140);
-    // The sidebar box is wider than its text, so measure the visible links instead
-    var links = document.querySelectorAll('.sidebar nav a, .sidebar .social-icons a, .sidebar .logo-btn');
-    var textRight = 0;
-    for (var i = 0; i < links.length; i++) textRight = Math.max(textRight, links[i].getBoundingClientRect().right);
-    if (textRight && cw > 760) left = Math.max(left, textRight + 48);
-    else topPx = 84;
-    return { x0: (left - cw / 2) * u, x1: (right - cw / 2) * u, y0: (ch / 2 - bottom) * u, y1: (ch / 2 - topPx) * u, u: u };
+    var cw = canvas.clientWidth, ch = canvas.clientHeight, f = freeRect();
+    var u = adaptFrustum(frustum, cw / ch, 'fill') * 2 / ch;
+    return { x0: (f.x0 - cw / 2) * u, x1: (f.x1 - cw / 2) * u, y0: (ch / 2 - f.y1) * u, y1: (ch / 2 - f.y0) * u, u: u };
   }
 
   function generate() {
@@ -1725,17 +1862,14 @@ function createLife() {
     }
     stale = 0;
   }
-  var lastPaint = 0;
+  var lastPaint = 0, tappedTwice = doubleTap();
   var pointer = trackPointer(function(st, e) {
     var now = performance.now();
     if ((st.down || e.pointerType === 'mouse') && now - lastPaint > 45) { lastPaint = now; paint(st); }
   }, function(st, e) {
-    var now = performance.now();
-    if (now - lastTap < 320) { seed(); lastTap = 0; return; }
-    lastTap = now;
+    if (tappedTwice(e)) { seed(); return; }
     paint(st);
   });
-  var lastTap = 0;
 
   var mtx = new THREE.Matrix4();
   function draw() {
@@ -1773,9 +1907,7 @@ function createLife() {
       lastText = now;
       setInstructions('generation ' + generation + ' · ' + live + ' cells · drag to draw · double-click to reset');
     }
-    var w2 = canvas.clientWidth, h2 = canvas.clientHeight;
-    setCamFrustum(cam, frustum, w2 / h2);
-    cam.updateProjectionMatrix();
+    footprintCam(cam, frustum, GRID_EXTENT, 60);
     resize();
     renderer.render(scene, cam);
   }
@@ -1863,12 +1995,13 @@ var drawKit = {
     drawKit.pixelRatio.value = renderer.getPixelRatio();
     scene.add(new THREE.HemisphereLight('#ffffff', '#8a8a8a', 0.95));
     var sun = new THREE.DirectionalLight('#ffffff', 2.8);
-    var shadows = !noShadow && !drawKit.lowPower();
+    var shadows = !noShadow;
     renderer.shadowMap.enabled = shadows;
     renderer.shadowMap.type = THREE.PCFShadowMap;
     if (shadows) {
       sun.castShadow = true;
-      sun.shadow.mapSize.set(2048, 2048);
+      var size = drawKit.lowPower() ? 1024 : 2048;
+      sun.shadow.mapSize.set(size, size);
       var c = sun.shadow.camera;
       c.left = -extent; c.right = extent; c.top = extent; c.bottom = -extent; c.near = 1; c.far = extent * 8;
       sun.shadow.bias = -0.0006;
@@ -1892,15 +2025,32 @@ var drawKit = {
   }
 };
 
-// A drawn box: hatched faces, ink edges, poché inside
-function drawnBox(w, h, d, mats) {
-  var geo = new THREE.BoxGeometry(w, h, d);
-  var g = new THREE.Group();
-  var face = new THREE.Mesh(geo, mats.ink);
+// Drawn boxes merged into one object: hatched faces, ink edges, poché inside.
+// Each box is [width, height, depth, x, y, z].
+function drawnBoxes(boxes, mats) {
+  function merge(make) {
+    var pos = [], nor = [], index = [], base = 0;
+    boxes.forEach(function(b) {
+      var geo = make(new THREE.BoxGeometry(b[0], b[1], b[2])).translate(b[3], b[4], b[5]);
+      var p = geo.attributes.position, n = geo.attributes.normal;
+      for (var i = 0; i < p.array.length; i++) { pos.push(p.array[i]); if (n) nor.push(n.array[i]); }
+      if (geo.index) for (var k = 0; k < geo.index.count; k++) index.push(base + geo.index.getX(k));
+      base += p.count;
+      geo.dispose();
+    });
+    var out = new THREE.BufferGeometry();
+    out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    if (nor.length) out.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+    if (index.length) out.setIndex(index);
+    return out;
+  }
+  var solid = merge(function(g) { return g; });
+  var face = new THREE.Mesh(solid, mats.ink);
   face.castShadow = true; face.receiveShadow = true;
-  g.add(face);
-  if (mats.poche) g.add(new THREE.Mesh(geo, mats.poche));
-  g.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo), mats.edges));
+  var g = new THREE.Group();
+  g.add(face, new THREE.Mesh(solid, mats.poche), new THREE.LineSegments(merge(function(b) {
+    var e = new THREE.EdgesGeometry(b); b.dispose(); return e;
+  }), mats.edges));
   return g;
 }
 
@@ -1938,11 +2088,7 @@ function createSection() {
   scene.add(new THREE.LineSegments(circleGeo, groundMats.edges));
 
   var floors = [];
-  function addTo(group, w, h, d, x, y, z) {
-    var b = drawnBox(w, h, d, mats);
-    b.position.set(x, y, z);
-    group.add(b);
-  }
+  function addTo(boxes, w, h, d, x, y, z) { boxes.push([w, h, d, x, y, z]); }
 
   function build() {
     floors.forEach(function(f) { disposeGroup(f.group); root.remove(f.group); });
@@ -1952,19 +2098,19 @@ function createSection() {
     var cx = 1 + Math.floor(Math.random() * (COLS - 3)), cz = 1 + Math.floor(Math.random() * (ROWS - 2));
     var coreX = cx === 1 ? COLS - 2 : 0, coreZ = 0;
     for (var f = 0; f <= FLOORS; f++) {
-      var group = new THREE.Group();
+      var parts = [];
       var y = f * FLOOR_H;
       var roof = f === FLOORS;
       // Slab, built bay by bay so the courtyard stays open
       for (var i = 0; i < COLS; i++) for (var j = 0; j < ROWS; j++) {
         var court = i >= cx && i < cx + 2 && j === cz;
         if (court && f > 0) continue;
-        addTo(group, BAY, SLAB, BAY, x0 + (i + 0.5) * BAY, y + SLAB / 2, z0 + (j + 0.5) * BAY);
+        addTo(parts, BAY, SLAB, BAY, x0 + (i + 0.5) * BAY, y + SLAB / 2, z0 + (j + 0.5) * BAY);
       }
       if (!roof) {
         // Columns on the grid
         for (var gi = 0; gi <= COLS; gi++) for (var gj = 0; gj <= ROWS; gj++) {
-          addTo(group, 1.6, FLOOR_H - SLAB, 1.6, x0 + gi * BAY, y + SLAB + (FLOOR_H - SLAB) / 2, z0 + gj * BAY);
+          addTo(parts, 1.6, FLOOR_H - SLAB, 1.6, x0 + gi * BAY, y + SLAB + (FLOOR_H - SLAB) / 2, z0 + gj * BAY);
         }
         // Facade: solid wall panels with a window band, alternating by floor
         var hW = FLOOR_H - SLAB, sill = hW * 0.32, head = hW * 0.82;
@@ -1972,10 +2118,10 @@ function createSection() {
           [z0, z0 + D].forEach(function(zz, side) {
             var solid = (s + f + side) % 3 === 0;
             var cxw = x0 + (s + 0.5) * BAY;
-            if (solid) addTo(group, BAY - 1.6, hW, 1, cxw, y + SLAB + hW / 2, zz);
+            if (solid) addTo(parts, BAY - 1.6, hW, 1, cxw, y + SLAB + hW / 2, zz);
             else {
-              addTo(group, BAY - 1.6, sill, 1, cxw, y + SLAB + sill / 2, zz);
-              addTo(group, BAY - 1.6, hW - head, 1, cxw, y + SLAB + head + (hW - head) / 2, zz);
+              addTo(parts, BAY - 1.6, sill, 1, cxw, y + SLAB + sill / 2, zz);
+              addTo(parts, BAY - 1.6, hW - head, 1, cxw, y + SLAB + head + (hW - head) / 2, zz);
             }
           });
         }
@@ -1983,22 +2129,23 @@ function createSection() {
           [x0, x0 + W].forEach(function(xx, side) {
             var czw = z0 + (r + 0.5) * BAY;
             var solid = (r + f + side) % 2 === 0;
-            addTo(group, 1, solid ? hW : sill, BAY - 1.6, xx, y + SLAB + (solid ? hW : sill) / 2, czw);
+            addTo(parts, 1, solid ? hW : sill, BAY - 1.6, xx, y + SLAB + (solid ? hW : sill) / 2, czw);
           });
         }
         // Stair core: a closed box of walls
         var kx = x0 + (coreX + 0.5) * BAY, kz = z0 + (coreZ + 0.5) * BAY, ks = BAY * 0.7;
-        addTo(group, ks, hW, 1, kx, y + SLAB + hW / 2, kz - ks / 2);
-        addTo(group, ks, hW, 1, kx, y + SLAB + hW / 2, kz + ks / 2);
-        addTo(group, 1, hW, ks, kx - ks / 2, y + SLAB + hW / 2, kz);
+        addTo(parts, ks, hW, 1, kx, y + SLAB + hW / 2, kz - ks / 2);
+        addTo(parts, ks, hW, 1, kx, y + SLAB + hW / 2, kz + ks / 2);
+        addTo(parts, 1, hW, ks, kx - ks / 2, y + SLAB + hW / 2, kz);
       } else {
         // Parapet and a rooflight over the stair
-        addTo(group, W, 2.4, 1, 0, y + SLAB + 1.2, z0);
-        addTo(group, W, 2.4, 1, 0, y + SLAB + 1.2, z0 + D);
-        addTo(group, 1, 2.4, D, x0, y + SLAB + 1.2, 0);
-        addTo(group, 1, 2.4, D, x0 + W, y + SLAB + 1.2, 0);
-        addTo(group, BAY * 0.7, 5, BAY * 0.7, x0 + (coreX + 0.5) * BAY, y + SLAB + 2.5, z0 + (coreZ + 0.5) * BAY);
+        addTo(parts, W, 2.4, 1, 0, y + SLAB + 1.2, z0);
+        addTo(parts, W, 2.4, 1, 0, y + SLAB + 1.2, z0 + D);
+        addTo(parts, 1, 2.4, D, x0, y + SLAB + 1.2, 0);
+        addTo(parts, 1, 2.4, D, x0 + W, y + SLAB + 1.2, 0);
+        addTo(parts, BAY * 0.7, 5, BAY * 0.7, x0 + (coreX + 0.5) * BAY, y + SLAB + 2.5, z0 + (coreZ + 0.5) * BAY);
       }
+      var group = drawnBoxes(parts, mats);
       root.add(group);
       floors.push({ group: group, base: 0, offset: 0 });
     }
@@ -2010,12 +2157,21 @@ function createSection() {
   var onDbl = function() { build(); };
   canvas.addEventListener('click', onClick);
   canvas.addEventListener('dblclick', onDbl);
-  // Double-tap for a new building on touch screens
-  var lastTouchTap = 0;
-  var pointer = trackPointer(null, function(st, e) {
-    if (e.pointerType === 'mouse') return;
-    var now = performance.now();
-    if (now - lastTouchTap < 320) { build(); lastTouchTap = 0; } else lastTouchTap = now;
+  // Touch: a drag moves the sun and the cut from where they are, so a tap changes
+  // neither; double-tap for a new building
+  var tappedTwice = doubleTap(), drag = null, sunX = 0, cutAt = 1, touched = false;
+  var pointer = trackPointer(function(st, e) {
+    if (!drag || e.pointerType === 'mouse') return;
+    var mx = e.clientX - drag.x, my = e.clientY - drag.y;
+    if (!drag.on && Math.hypot(mx, my) < 10) return;
+    drag.on = true;
+    sunX = Math.max(-1, Math.min(1, drag.sun + mx / canvas.clientWidth * 2.4));
+    cutAt = Math.max(-1, Math.min(1, drag.cut - my / canvas.clientHeight * 4));
+  }, function(st, e) {
+    touched = e.pointerType !== 'mouse';
+    if (!touched) return;
+    drag = { x: e.clientX, y: e.clientY, sun: sunX, cut: cutAt, on: false };
+    if (tappedTwice(e)) build();
   });
 
   var lastText = 0, cutY = (TOP + 40) * K;
@@ -2023,6 +2179,7 @@ function createSection() {
   function animate() {
     animId = frame(animate);
     var px = pointer.moved ? pointer.x : mouse.x, py = pointer.moved ? pointer.y : mouse.y;
+    if (touched) { px = sunX; py = cutAt; }
     // x: sun from morning to evening; y: plan cut from above the roof down to the ground
     var az = -Math.PI * 0.15 + (px + 1) / 2 * Math.PI * 1.3;
     drawKit.placeSun(sun, az, 0.62, 1000);
@@ -2042,12 +2199,10 @@ function createSection() {
       lastText = now;
       var hours = 7 + (px + 1) / 2 * 12;
       var cutTxt = cutY > (TOP + spread) * K ? 'no cut' : 'cut at +' + (cutY / K / FLOOR_H * 3.4).toFixed(1) + ' m';
-      setInstructions('sun ' + Math.floor(hours) + ':' + String(Math.round((hours % 1) * 60)).padStart(2, '0') + ' · ' + cutTxt + ' · click to explode · double-click for a new building');
+      setInstructions('sun ' + Math.floor(hours) + ':' + String(Math.floor((hours % 1) * 60)).padStart(2, '0') + ' · ' + cutTxt + (isCoarse() ? ' · drag to change' : '') + ' · click to explode · double-click for a new building');
     }
 
-    var w2 = canvas.clientWidth, h2 = canvas.clientHeight;
-    setCamFrustum(cam, frustum, w2 / h2);
-    cam.updateProjectionMatrix();
+    footprintCam(cam, frustum, GRID_EXTENT * 1.12, TOP * K + spread * K * 0.5);
     resize();
     renderer.render(scene, cam);
   }
@@ -2213,12 +2368,10 @@ function createGridshell() {
   }
 
   // Double-click or double-tap for new supports; two quick drags do not count
-  var lastTap = 0, tapX = 0, tapY = 0;
+  var tappedTwice = doubleTap();
   var onDown = function(ev) {
     if (ev.button) return;
-    var now = performance.now();
-    if (now - lastTap < 320 && Math.hypot(ev.clientX - tapX, ev.clientY - tapY) < 30) { build(); lastTap = 0; return; }
-    lastTap = now; tapX = ev.clientX; tapY = ev.clientY;
+    if (tappedTwice(ev)) build();
   };
   canvas.addEventListener('pointerdown', onDown);
 
@@ -2288,9 +2441,7 @@ function createGridshell() {
 
   function animate() {
     animId = frame(animate);
-    var w2 = canvas.clientWidth, h2 = canvas.clientHeight;
-    setCamFrustum(cam, frustum, w2 / h2);
-    cam.updateProjectionMatrix();
+    footprintCam(cam, frustum, GRID_EXTENT + 8, 40);
     shape();
     var moving = 0;
     for (var k = 0; k < y.length; k++) {

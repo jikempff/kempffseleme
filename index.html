@@ -797,6 +797,7 @@
       .play-switch, .play-info { bottom: max(20px, calc(env(safe-area-inset-bottom, 0px) + 4px)); }
       .social-icons svg { width: 16px; height: 16px; }
     }
+    @media (max-height: 540px) { .play-info { background: var(--bg); } }
 
     /* ── Mobile logo + hamburger (hidden on desktop) ── */
     .mobile-logo {
@@ -932,14 +933,26 @@
       .play-switch { bottom: calc(env(safe-area-inset-bottom, 0px) + 20px); }
       .play-switch-prev { left: 12px; }
       .play-switch-next { right: 12px; }
-      .play-switch { padding: 0 14px; min-height: 44px; font-size: 0.6rem; }
+      .play-switch { padding: 0 14px; min-height: 44px; font-size: 0.7rem; }
       .play-info {
         bottom: calc(env(safe-area-inset-bottom, 0px) + 76px);
         width: calc(100% - 32px);
         white-space: normal;
         text-wrap: balance;
+        background: var(--bg);
       }
-      .play-slider { bottom: calc(env(safe-area-inset-bottom, 0px) + 136px); width: 160px; }
+      .play-title, .play-instructions { font-size: 0.75rem; }
+      .play-instructions { letter-spacing: 0.02em; }
+      /* A black line with a thumb large enough for a finger */
+      .play-slider {
+        bottom: calc(env(safe-area-inset-bottom, 0px) + 136px);
+        width: 220px; height: 44px; margin: 0; padding: 0; border: 0;
+        -webkit-appearance: none; appearance: none;
+        background: linear-gradient(var(--fg), var(--fg)) center / 100% 2px no-repeat;
+        touch-action: none;
+      }
+      .play-slider::-webkit-slider-thumb { -webkit-appearance: none; width: 28px; height: 28px; border-radius: 50%; background: var(--fg); border: 3px solid var(--bg); }
+      .play-slider::-moz-range-thumb { width: 22px; height: 22px; border-radius: 50%; background: var(--fg); border: 3px solid var(--bg); }
       /* Logo and menu button stay legible over the drawings */
       .shell.play-mode .mobile-logo svg,
       .shell.play-mode .hamburger svg { filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 2px #fff); }
@@ -1888,6 +1901,6 @@
     });
   })();
 </script>
-<script type="module" src="/play.js?v=39" onerror="var t=document.getElementById('play-title');if(t)t.textContent='couldn\u2019t load the toys';"></script>
+<script type="module" src="/play.js?v=40" onerror="var t=document.getElementById('play-title');if(t)t.textContent='couldn\u2019t load the toys';"></script>
 </body>
 </html>

@@ -94,20 +94,22 @@ export function maker({ legal, lot, streets, floor, target, lotArea, cap }) {
 export const floorArea = (mass, floor) => mass.reduce((s, m) => s + areaOf(m[3]) * (m[1] - m[0]) / floor, 0);
 
 // Fitness is open sky, less a little for height, so that equal skies go to the lower shape.
-export function* search(make, obs, rnd = Math.random, size = 24, generations = 30) {
+export function* search(make, obs, rnd = Math.random, size = 40, generations = 30) {
   const fit = (v) => { const m = make(v); return { v, m, s: m ? sky(m.mass, obs).share : 0, f: 0 }; };
   // The plain stack is in the first generation, so the result is never worse than it.
   const plain = [1, 1, 1, 0, 0], h0 = make(plain)?.cap ?? 1;
   const rate = (x) => { x.f = x.m ? x.s - 0.02 * (x.m.cap / h0 - 1) : -1; return x; };
-  let pop = [plain, ...Array.from({ length: size * 2 }, () => Array.from({ length: 5 }, rnd))].map(fit).map(rate);
+  let pop = [plain, ...Array.from({ length: size * 8 }, () => Array.from({ length: 5 }, rnd))].map(fit).map(rate);
   for (let gen = 0; ; gen++) {
     pop.sort((a, b) => b.f - a.f); pop.length = size;
     yield { gen, of: generations, best: pop[0] };
     if (gen === generations) return;
     const pick = () => pop[Math.floor(rnd() ** 2 * size)].v;
     pop = pop.slice(0, 2).concat(Array.from({ length: size - 2 }, () => {
+      // A few newcomers every generation keep the search from settling too early.
+      if (rnd() < 0.15) return rate(fit(Array.from({ length: 5 }, rnd)));
       const a = pick(), b = pick();
-      return rate(fit(a.map((x, i) => { let y = rnd() < 0.5 ? x : b[i]; if (rnd() < 0.2) y += (rnd() + rnd() + rnd() - 1.5) * 0.3; return Math.min(1, Math.max(0, y)); })));
+      return rate(fit(a.map((x, i) => { let y = rnd() < 0.5 ? x : b[i]; if (rnd() < 0.3) y += (rnd() + rnd() + rnd() - 1.5) * (rnd() < 0.5 ? 0.6 : 0.1); return Math.min(1, Math.max(0, y)); })));
     }));
   }
 }

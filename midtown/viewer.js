@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'orbit';
-import { observers, sky, rays, maker, search, floorArea } from './sky.js?v=1';
+import { observers, sky, rays, maker, search, floorArea } from './sky.js?v=2';
 
 const $=i=>document.getElementById(i), V=(x,y,z)=>new THREE.Vector3(x,y,z);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');

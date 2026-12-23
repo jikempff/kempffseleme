@@ -137,7 +137,7 @@ function initPlay() {
   window.addEventListener('resize', function() { resize(); wake(); });
   if (reduceMotionQuery && reduceMotionQuery.addEventListener) reduceMotionQuery.addEventListener('change', wake);
 
-  toys = [createBrickWall, createSunCity, createWaveGrid, createRelaxMesh, createLSystem, createSwarm, createStack, createIsovist, createVoronoi, createLife, createSection];
+  toys = [createBrickWall, createSunCity, createWaveGrid, createRelaxMesh, createLSystem, createSwarm, createStack, createIsovist, createVoronoi, createLife, createSection, createGridshell];
   startToy(0);
 }
 
@@ -163,7 +163,7 @@ function setCamFrustum(cam, baseFrustum, aspect, mode) {
   cam.bottom = -f;
 }
 
-var toyNames = ['bricks', 'shadows', 'wave', 'mesh', 'l-system', 'swarm', 'stack', 'isovist', 'voronoi', 'life', 'section'];
+var toyNames = ['bricks', 'shadows', 'wave', 'mesh', 'l-system', 'swarm', 'stack', 'isovist', 'voronoi', 'life', 'section', 'gridshell'];
 var toyInstructions = [
   'move cursor to rotate bricks',
   'x-axis: sun azimuth · y-axis: solar altitude',
@@ -175,7 +175,8 @@ var toyInstructions = [
   'move to look around · click for a new plan',
   'click to add a cell · cells relax toward balance',
   'drag to draw · double-click to reset',
-  'move to set the sun and the cut · click to explode'
+  'move to set the sun and the cut · click to explode',
+  'move to shape the shell · double-click for new supports'
 ];
 
 // Remove the running toy's listeners and geometry. Also called when leaving the
@@ -2058,6 +2059,256 @@ function createSection() {
     pointer.dispose();
     floors.forEach(function(f) { disposeGroup(f.group); });
     circleGeo.dispose();
+    drawKit.reset();
+    scene.clear();
+  };
+}
+
+// === TOY 12: GRIDSHELL (a hanging net turned upside down: two layers of laths, supports, cast shadow) ===
+function createGridshell() {
+  var scene = new THREE.Scene();
+  scene.background = new THREE.Color('#ffffff');
+  // Same camera and footprint as wave and mesh: a 500 × 500 square centred on the origin
+  var frustum = 350;
+  var cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 4000);
+  cam.position.set(500, 500, 500);
+  cam.lookAt(0, 0, 0);
+
+  // The net has M × M nodes; a lath runs along every second line of it
+  var LATHS = 17, M = LATHS * 2 - 1, CELL = GRID_EXTENT * 2 / (M - 1);
+  var WIDTH = 9, THICK = 4, RISE = 125, MAX_RISE = 190, EDGE = 3;
+  var fixed = new Uint8Array(M * M), target = new Float32Array(M * M), y = new Float32Array(M * M);
+  var loadScale = 1, plan = -1;
+
+  var sun = drawKit.light(scene, 0, true);
+  drawKit.placeSun(sun, 1.15, 0.78, 900);
+  var sx = -sun.position.x / sun.position.y, sz = -sun.position.z / sun.position.y;
+  var lineMat = new THREE.LineBasicMaterial({ color: '#000000' });
+  var fillMat = drawKit.ink({});
+  var shadowMat = drawKit.hatch();
+  shadowMat.side = THREE.DoubleSide;
+  var blackMat = new THREE.MeshBasicMaterial({ color: '#000000' });
+
+  // The site: a thin outline of the footprint
+  var e = GRID_EXTENT;
+  var siteGeo = new THREE.BufferGeometry();
+  siteGeo.setAttribute('position', new THREE.Float32BufferAttribute([-e, 0, -e, e, 0, -e, e, 0, e, -e, 0, e], 3));
+  scene.add(new THREE.LineLoop(siteGeo, lineMat));
+  var footings = new THREE.Group();
+  scene.add(footings);
+
+  // Each lath is a strip of four faces with two end caps. Faces do not share
+  // vertices, so every edge stays crisp under the hatching.
+  var COUNT = LATHS * 2, RING = M * 8, PER = RING + 8;
+  var pos = new Float32Array(COUNT * PER * 3), nor = new Float32Array(COUNT * PER * 3);
+  var linePos = new Float32Array(COUNT * ((M - 1) * 4 + 8) * 6), shadowPos = new Float32Array(COUNT * M * 6);
+  var index = [], shadowIndex = [];
+  for (var l = 0; l < COUNT; l++) {
+    var v0 = l * PER, s0 = l * M * 2;
+    for (var s = 0; s < M - 1; s++) {
+      for (var f = 0; f < 4; f++) {
+        var a = v0 + s * 8 + f * 2;
+        index.push(a, a + 8, a + 1, a + 1, a + 8, a + 9);
+      }
+      var q = s0 + s * 2;
+      shadowIndex.push(q, q + 1, q + 2, q + 1, q + 3, q + 2);
+    }
+    var c0 = v0 + RING, c1 = c0 + 4;
+    index.push(c0, c0 + 1, c0 + 2, c0, c0 + 2, c0 + 3, c1, c1 + 2, c1 + 1, c1, c1 + 3, c1 + 2);
+  }
+  function buffer(data, size) { return new THREE.BufferAttribute(data, size).setUsage(THREE.DynamicDrawUsage); }
+  var lathGeo = new THREE.BufferGeometry(), edgeGeo = new THREE.BufferGeometry(), shadowGeo = new THREE.BufferGeometry();
+  lathGeo.setAttribute('position', buffer(pos, 3));
+  lathGeo.setAttribute('normal', buffer(nor, 3));
+  lathGeo.setIndex(index);
+  edgeGeo.setAttribute('position', buffer(linePos, 3));
+  shadowGeo.setAttribute('position', buffer(shadowPos, 3));
+  shadowGeo.setIndex(shadowIndex);
+  [new THREE.Mesh(shadowGeo, shadowMat), new THREE.Mesh(lathGeo, fillMat), new THREE.LineSegments(edgeGeo, lineMat)].forEach(function(o) {
+    o.frustumCulled = false;
+    scene.add(o);
+  });
+
+  // Vertical equilibrium of the net: every free node is balanced between its
+  // neighbours and its load. Edge lines are stiffer, so open sides become arches.
+  function solve(cx, cz, push) {
+    var n = M - 1, i, j, k;
+    var load = new Float32Array(M * M);
+    for (i = 0; i < M; i++) for (j = 0; j < M; j++) {
+      var dx = i * CELL - e - cx, dz = j * CELL - e - cz;
+      load[i * M + j] = loadScale * (1 + push * Math.exp(-(dx * dx + dz * dz) / 9000));
+    }
+    for (var pass = 0; pass < 140; pass++) {
+      for (i = 0; i < M; i++) for (j = 0; j < M; j++) {
+        k = i * M + j;
+        if (fixed[k]) { target[k] = 0; continue; }
+        var qi = j === 0 || j === n ? EDGE : 1, qj = i === 0 || i === n ? EDGE : 1, sum = 0, w = 0;
+        if (i > 0) { sum += qi * target[k - M]; w += qi; }
+        if (i < n) { sum += qi * target[k + M]; w += qi; }
+        if (j > 0) { sum += qj * target[k - 1]; w += qj; }
+        if (j < n) { sum += qj * target[k + 1]; w += qj; }
+        target[k] += 1.85 * ((sum + load[k]) / w - target[k]);
+      }
+    }
+    var top = 0;
+    for (k = 0; k < target.length; k++) top = Math.max(top, target[k]);
+    return top;
+  }
+
+  function footing(i0, j0, i1, j1) {
+    for (var i = i0; i <= i1; i++) for (var j = j0; j <= j1; j++) fixed[i * M + j] = 1;
+    var w = (i1 - i0) * CELL + WIDTH * 1.6, d = (j1 - j0) * CELL + WIDTH * 1.6;
+    var m = new THREE.Mesh(new THREE.BoxGeometry(w, 3, d), blackMat);
+    m.position.set((i0 + i1) / 2 * CELL - e, -1.5, (j0 + j1) / 2 * CELL - e);
+    footings.add(m);
+  }
+
+  // A new set of supports: each side is either held along its length or left
+  // open between its corners, and some shells also touch down inside
+  function build(first) {
+    var n = M - 1, open, inner = false;
+    disposeGroup(footings);
+    footings.clear();
+    fixed.fill(0);
+    if (first) open = 15;
+    else {
+      do { open = 1 + Math.floor(Math.random() * 15); inner = Math.random() < 0.35; } while (open + (inner ? 16 : 0) === plan);
+    }
+    plan = open + (inner ? 16 : 0);
+    for (var side = 0; side < 4; side++) {
+      var at = side % 2 ? n : 0, alongX = side < 2;
+      var reach = open & (1 << side) ? [2 + 2 * Math.floor(Math.random() * 3), 2 + 2 * Math.floor(Math.random() * 3)] : null;
+      if (first) reach = [4, 4];
+      (reach ? [[0, reach[0]], [n - reach[1], n]] : [[0, n]]).forEach(function(r) {
+        if (alongX) footing(r[0], at, r[1], at); else footing(at, r[0], at, r[1]);
+      });
+    }
+    if (inner) {
+      var ci = 10 + 2 * Math.floor(Math.random() * 6), cj = 10 + 2 * Math.floor(Math.random() * 6);
+      footing(ci, cj, ci + 2, cj + 2);
+    }
+    // Every set of supports gets the load that lifts it to the same height
+    loadScale = 1;
+    target.fill(0);
+    loadScale = RISE / solve(0, 0, 0);
+    lastX = null;
+  }
+
+  var raycaster = new THREE.Raycaster(), level = new THREE.Plane(new THREE.Vector3(0, 1, 0), -60);
+  var ndc = new THREE.Vector2(), hit = new THREE.Vector3(), lastX = null, lastY = null;
+  function shape() {
+    if (mouse.x === lastX && mouse.y === lastY) return;
+    lastX = mouse.x; lastY = mouse.y;
+    var cx = 0, cz = 0, lim = e * 0.85;
+    // At rest the load is centred; otherwise the crown follows the cursor
+    if (mouse.x || mouse.y) {
+      raycaster.setFromCamera(ndc.set(mouse.x, mouse.y), cam);
+      if (raycaster.ray.intersectPlane(level, hit)) {
+        cx = Math.max(-lim, Math.min(lim, hit.x));
+        cz = Math.max(-lim, Math.min(lim, hit.z));
+      }
+    }
+    var top = solve(cx, cz, 5);
+    if (top > MAX_RISE) for (var k = 0; k < target.length; k++) target[k] *= MAX_RISE / top;
+  }
+
+  // Double-click or double-tap for new supports; two quick drags do not count
+  var lastTap = 0, tapX = 0, tapY = 0;
+  var onDown = function(ev) {
+    if (ev.button) return;
+    var now = performance.now();
+    if (now - lastTap < 320 && Math.hypot(ev.clientX - tapX, ev.clientY - tapY) < 30) { build(); lastTap = 0; return; }
+    lastTap = now; tapX = ev.clientX; tapY = ev.clientY;
+  };
+  canvas.addEventListener('pointerdown', onDown);
+
+  function at(i, j) { return y[Math.max(0, Math.min(M - 1, i)) * M + Math.max(0, Math.min(M - 1, j))]; }
+  var corner = new Float32Array(12), before = new Float32Array(12);
+  var FACES = [[0, 1], [1, 2], [2, 3], [3, 0]];
+  function draw() {
+    var lp = 0, sp = 0;
+    function line(p, i, r, j) {
+      for (var c = 0; c < 3; c++) linePos[lp++] = p[i * 3 + c];
+      for (c = 0; c < 3; c++) linePos[lp++] = r[j * 3 + c];
+    }
+    for (var l = 0; l < COUNT; l++) {
+      var alongX = l < LATHS, fix = (l % LATHS) * 2, base = l * PER * 3;
+      // The two directions lie on top of each other, like laths bolted at the crossings
+      var lift = (alongX ? 0.5 : -0.5) * THICK;
+      for (var s = 0; s < M; s++) {
+        var i = alongX ? s : fix, j = alongX ? fix : s;
+        var gx = (at(i + 1, j) - at(i - 1, j)) / (CELL * (i === 0 || i === M - 1 ? 1 : 2));
+        var gz = (at(i, j + 1) - at(i, j - 1)) / (CELL * (j === 0 || j === M - 1 ? 1 : 2));
+        // n: surface normal, t: along the lath, b: across it
+        var nl = Math.sqrt(gx * gx + gz * gz + 1), nx = -gx / nl, ny = 1 / nl, nz = -gz / nl;
+        var g = alongX ? gx : gz, tl = Math.sqrt(1 + g * g);
+        var tx = alongX ? 1 / tl : 0, ty = g / tl, tz = alongX ? 0 : 1 / tl;
+        var bx = ny * tz - nz * ty, by = nz * tx - nx * tz, bz = nx * ty - ny * tx;
+        var px = i * CELL - e + nx * lift, py = at(i, j) + THICK + ny * lift, pz = j * CELL - e + nz * lift;
+        for (var c = 0; c < 4; c++) {
+          var u = (c === 0 || c === 3 ? -0.5 : 0.5) * WIDTH, v = (c < 2 ? 0.5 : -0.5) * THICK;
+          corner[c * 3] = px + bx * u + nx * v;
+          corner[c * 3 + 1] = py + by * u + ny * v;
+          corner[c * 3 + 2] = pz + bz * u + nz * v;
+        }
+        for (var f = 0; f < 4; f++) {
+          var o = f % 2 ? (f === 1 ? 1 : -1) : 0, m = f % 2 ? 0 : (f === 0 ? 1 : -1);
+          for (var k = 0; k < 2; k++) {
+            var w = base + (s * 8 + f * 2 + k) * 3, cc = FACES[f][k] * 3;
+            pos[w] = corner[cc]; pos[w + 1] = corner[cc + 1]; pos[w + 2] = corner[cc + 2];
+            nor[w] = nx * m + bx * o; nor[w + 1] = ny * m + by * o; nor[w + 2] = nz * m + bz * o;
+          }
+        }
+        for (var h = 0; h < 2; h++) {
+          var hh = Math.max(0, corner[h * 3 + 1]);
+          shadowPos[sp++] = corner[h * 3] + sx * hh;
+          shadowPos[sp++] = 0.1;
+          shadowPos[sp++] = corner[h * 3 + 2] + sz * hh;
+        }
+        if (s > 0) for (var r = 0; r < 4; r++) line(before, r, corner, r);
+        if (s === 0 || s === M - 1) {
+          var dir = s === 0 ? -1 : 1, cap = base + (RING + (s === 0 ? 0 : 4)) * 3;
+          for (var d = 0; d < 4; d++) {
+            for (var ax = 0; ax < 3; ax++) pos[cap + d * 3 + ax] = corner[d * 3 + ax];
+            nor[cap + d * 3] = tx * dir; nor[cap + d * 3 + 1] = ty * dir; nor[cap + d * 3 + 2] = tz * dir;
+            line(corner, d, corner, (d + 1) % 4);
+          }
+        }
+        before.set(corner);
+      }
+    }
+    lathGeo.attributes.position.needsUpdate = true;
+    lathGeo.attributes.normal.needsUpdate = true;
+    edgeGeo.attributes.position.needsUpdate = true;
+    shadowGeo.attributes.position.needsUpdate = true;
+  }
+
+  build(true);
+  draw();
+
+  function animate() {
+    animId = frame(animate);
+    var w2 = canvas.clientWidth, h2 = canvas.clientHeight;
+    setCamFrustum(cam, frustum, w2 / h2);
+    cam.updateProjectionMatrix();
+    shape();
+    var moving = 0;
+    for (var k = 0; k < y.length; k++) {
+      var step = (target[k] - y[k]) * 0.1;
+      y[k] += step;
+      moving = Math.max(moving, Math.abs(step));
+    }
+    if (moving > 0.005) draw();
+    resize();
+    renderer.render(scene, cam);
+  }
+  animate();
+
+  createGridshell.cleanup = function() {
+    canvas.removeEventListener('pointerdown', onDown);
+    disposeGroup(footings);
+    siteGeo.dispose(); lathGeo.dispose(); edgeGeo.dispose(); shadowGeo.dispose();
+    lineMat.dispose(); fillMat.dispose(); shadowMat.dispose(); blackMat.dispose();
     drawKit.reset();
     scene.clear();
   };

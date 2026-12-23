@@ -12,7 +12,7 @@
     // back to index.html; anything else gets the not-found page below.
     (function() {
       var path = location.pathname.replace(/\/+$/, '').toLowerCase();
-      if (/^\/(bio|cv|writings|play|contact|portfolio(\/(super-man|morphogenetic-midtown|asymptotic-gridshells|iberian-pavilion|casas-vivas|uru-uru|glasshouse|chernikhov))?)$/.test(path)) {
+      if (/^\/(bio|cv|writings|play|contact|portfolio(\/(super-man|scoring-the-sky|vertical-village|morphogenetic-midtown|iberian-pavilion|asymptotic-gridshells|mnau|casas-vivas|el-pardo|uru-uru|eixo-atlantico|travesy|glasshouse))?)$/.test(path)) {
         location.replace('/?p=' + path + location.hash);
       }
     })();

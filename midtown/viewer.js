@@ -89,7 +89,7 @@ function steps(list,x=0,y=0,ok=()=>true){
   return p}
 const tag=(x,y,z,html,cls='')=>tags.push({p:V(x,y,z),html,cls});
 const fill=(d,gap)=>hatched(tone(d),gap);
-const ground=(reach,c,gap)=>{const x=add([-reach,-reach,-3, reach,-reach,-3, reach,reach,-3, -reach,-reach,-3, reach,reach,-3, -reach,reach,-3],hatched(c,gap));x.castShadow=false;return x};
+const ground=(reach,c,gap)=>{const x=add([-reach,-reach,-.6, reach,-reach,-.6, reach,reach,-.6, -reach,-reach,-.6, reach,reach,-.6, -reach,reach,-.6],hatched(c,gap));x.castShadow=false;return x};
 
 /* ---------- the map: every lot of the area ---------- */
 let hits=[], mark=null, thin=null;   // thin: the map's ink, lighter when the lots are small on screen
@@ -104,13 +104,13 @@ function buildMap(){
     const [x,y]=d.at;
     if(d.s===2){const a=flat.length;solid([[0,1,d.lot]],x,y,flat);own.push([a,flat.length,d]);lines([[0,1,d.lot]],x,y,(a,b)=>[b],false,flatInk);continue}
     const k=d.s+'/'+(d.rule||0),g=group[k]??={d,p:[],own:[]},a=g.p.length;
-    solid(d.v,x,y,g.p);g.own.push([a,g.p.length,d]);const seen=sparse(d),at=new Set();lines(d.v,x,y,(a,b)=>{const o=seen(a,b);o.forEach(z=>at.add(z));return o},true,ink);ink.push(...steps(d.v,x,y,z=>at.has(z)))}
+    solid(d.v,x,y,g.p);g.own.push([a,g.p.length,d]);const seen=sparse(d),at=new Set();lines(d.v,x,y,(a,b)=>{const o=seen(a,b);o.forEach(z=>at.add(z));return a===0?[0,...o]:o},true,ink);ink.push(...steps(d.v,x,y,z=>at.has(z)))}
   for(const g of Object.values(group))hits.push({m:add(g.p,fill(g.d,4)),own:g.own});
   if(flat.length){hits.push({m:add(flat,mat(INK)),own});add(flatInk,lin(INK))}
   thin=add(ink,lin(INK,.99))?.material;
-  if(B){add(lines(B.lots.filter(small).map(p=>[0,0,p]),0,0,()=>[0],false),lin('#d8d8d8'));
+  if(B){add(lines(B.lots.filter(small).map(p=>[0,0,p]),0,0,()=>[-.4],false),lin('#d8d8d8'));
     const vis=new Set(L.filter(shown).map(d=>d.id));
-    if(on('ex'))add(B.buildings.filter(b=>b.on.some(i=>vis.has(i))).reduce((p,b)=>lines([[0,b.h,b.p]],0,0,(a,z)=>[z],true,p),[]),lin(ORANGE))}
+    if(on('ex'))add(B.buildings.filter(b=>b.on.some(i=>vis.has(i))).reduce((p,b)=>lines([[0,b.h,b.p]],0,0,(a,z)=>[a,z],true,p),[]),lin(ORANGE))}
   ground(9000,'#8a8a8a',4);
   for(const [n,x,y] of A.labels||[])tag(x,y,0,esc(n));
   ring3(pick)}
@@ -134,21 +134,21 @@ function context(){
   const k=gone.map(g=>g?1:0).join('');if(k===cutKey)return;cutKey=k;
   if(city)free(city);city=new THREE.Group();const keep=world;world.add(city);world=city;
   const [x,y]=cur.at,up=around.filter((_,i)=>!gone[i]).map(a=>a.b),down=around.filter((_,i)=>gone[i]).map(a=>a.b);
-  add(up.reduce((p,b)=>solid([[-2,b.h,b.p]],-x,-y,p),[]),hatched('#6a6a6a'));add(up.reduce((p,b)=>lines([[0,b.h,b.p]],-x,-y,(a,z)=>[z],true,p),[]),lin('#6a6a6a'));
-  add(down.reduce((p,b)=>solid([[-2,-1.5,b.p]],-x,-y,p),[]),mat(INK));
+  add(up.reduce((p,b)=>solid([[-.6,b.h,b.p]],-x,-y,p),[]),hatched('#6a6a6a'));add(up.reduce((p,b)=>lines([[0,b.h,b.p]],-x,-y,(a,z)=>[a,z],true,p),[]),lin('#6a6a6a'));
+  add(down.reduce((p,b)=>solid([[-.6,-.2,b.p]],-x,-y,p),[]),mat(INK));
   world=keep;R.shadowMap.needsUpdate=true}
 
 function buildLot(){
   const d=cur,[x,y]=d.at,M=d.sl?mass():null,to=Math.min(cut*storey(),on('env')&&d.top?1e9:M?M.cap:0),near=A.near;
   const by=(px,py)=>Math.hypot(px-x,py-y)<near;
-  add(L.filter(q=>q!==d&&by(...q.at)).reduce((p,q)=>lines([[0,0,q.lot]],q.at[0]-x,q.at[1]-y,()=>[-1],false,p),[]),lin('#d8d8d8'));
+  add(L.filter(q=>q!==d&&by(...q.at)).reduce((p,q)=>lines([[0,0,q.lot]],q.at[0]-x,q.at[1]-y,()=>[-.1],false,p),[]),lin('#d8d8d8'));
   let roof=0;
   ground(near*2.4,'#8a8a8a');
   if(B){
-    add(B.lots.filter(p=>by(...p[0][0][0])).reduce((p,q)=>lines([[0,0,q]],-x,-y,()=>[-1],false,p),[]),lin('#d8d8d8'));
+    add(B.lots.filter(p=>by(...p[0][0][0])).reduce((p,q)=>lines([[0,0,q]],-x,-y,()=>[-.1],false,p),[]),lin('#d8d8d8'));
     const nb=B.buildings.filter(b=>!b.on.includes(d.id)&&by(...b.c));
     if(on('nb')){around=nb.map(b=>({b,pts:b.p.flatMap(q=>q[0].map(c=>[c[0]-x,c[1]-y]))}));cutKey=null;context()}
-    for(const b of B.buildings)if(b.on.includes(d.id)){roof=Math.max(roof,b.h);if(on('ex'))add(lines([[0,b.h,b.p]],-x,-y,(a,z)=>[z]),lin(INK))}}
+    for(const b of B.buildings)if(b.on.includes(d.id)){roof=Math.max(roof,b.h);if(on('ex'))add(lines([[0,b.h,b.p]],-x,-y,(a,z)=>[a,z]),lin(INK))}}
   if(d.sl){
     const l=clip(M.sl,0,Math.min(to,M.cap));
     if(on('far')){add(solid(l),hatched(PINK),'far').receiveShadow=false;add(lines(l,0,0,everyFloor),lin(INK));add(lines(l.slice(-1),0,0,(a,b)=>[b],false),lin(INK));add(steps(l),lin(INK))}

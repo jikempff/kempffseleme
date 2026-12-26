@@ -1368,9 +1368,36 @@
     }
   });
 
+  // Each history entry remembers how far its page was scrolled, so back and forward return there.
+  // Desktop scrolls inside .content, smaller screens scroll the window; the other one stays at 0.
+  const pane = document.querySelector('.content');
+  let placeTimer = 0;
+  history.scrollRestoration = 'manual';
+  function scrollPage(top) {
+    pane.scrollTo({ top: top, behavior: 'instant' });
+    window.scrollTo({ top: top, behavior: 'instant' });
+  }
+  function keepPlace() {
+    clearTimeout(placeTimer);
+    history.replaceState({ top: Math.round(pane.scrollTop || window.scrollY) }, '');
+  }
+  function returnToPlace() { scrollPage((history.state && history.state.top) || 0); }
+  function placeSoon() { clearTimeout(placeTimer); placeTimer = setTimeout(keepPlace, 150); }
+  pane.addEventListener('scroll', placeSoon, { passive: true });
+  window.addEventListener('scroll', placeSoon, { passive: true });
+
+  // "all projects" goes back to the grid at the project just seen
+  function showCard(id, moveFocus) {
+    const card = document.querySelector('.page.active .work-card[data-page="' + id + '"]');
+    if (!card) return;
+    card.scrollIntoView({ block: 'center', behavior: 'instant' });
+    if (moveFocus) card.focus({ preventScroll: true });
+  }
+
   function showPage(id, pushState, moveFocus) {
     if (id !== 'home' && internalPages.indexOf(id) === -1) id = 'home';
     // Pages built by pages.py hold one section each; the others are a normal visit away
+    if (pushState !== false) keepPlace();
     if (!document.getElementById(id)) { location.assign(id === 'home' ? '/' : '/' + id); return; }
     document.querySelectorAll('.page').forEach(p => {
       p.classList.toggle('active', p.id === id);
@@ -1383,21 +1410,18 @@
       if (on) el.setAttribute('aria-current', 'page');
       else el.removeAttribute('aria-current');
     });
-    const content = document.querySelector('.content');
-    content.classList.toggle('play-active', id === 'play');
+    pane.classList.toggle('play-active', id === 'play');
     document.querySelector('.shell').classList.toggle('play-mode', id === 'play');
     document.querySelector('.shell').classList.toggle('home-mode', id === 'home');
     document.title = pageTitles[id] ? pageTitles[id] + ' · ' + siteTitle : siteTitle;
     var canon = document.querySelector('link[rel="canonical"]');
     if (canon) canon.href = 'https://kempffsele.me/' + (id === 'home' ? '' : id);
     closeMenu();
-    // Desktop scrolls inside .content, mobile scrolls the window: reset both
-    content.scrollTo({ top: 0, behavior: 'instant' });
-    window.scrollTo({ top: 0, behavior: 'instant' });
+    scrollPage(0);
     if (pushState !== false) {
       history.pushState(null, '', id === 'home' ? '/' : '/' + id);
     }
-    if (moveFocus && id !== 'home') content.focus({ preventScroll: true });
+    if (moveFocus && id !== 'home') pane.focus({ preventScroll: true });
   }
 
   // Internal links are real URLs (open in new tab, copy link) but switch pages in place
@@ -1408,13 +1432,21 @@
     const id = a.getAttribute('data-page');
     const current = document.querySelector('.page.active');
     if (current && current.id === id) { closeMenu(); return; }
+    const from = a.classList.contains('work-back') && current ? current.id : '';
+    if (from && !document.getElementById(id)) {
+      try { sessionStorage.setItem('from', from); } catch (err) { /* private mode: the grid opens at the top */ }
+    }
     showPage(id, true, e.detail === 0);
+    if (from) showCard(from, e.detail === 0);
   });
 
   // Handle back/forward navigation
   window.addEventListener('popstate', function() {
     var path = location.pathname.replace(/^\/|\/$/g, '') || 'home';
+    // The address is already right; loading it again keeps the entry and its place
+    if ((path === 'home' || internalPages.indexOf(path) !== -1) && !document.getElementById(path)) { location.reload(); return; }
     showPage(path, false);
+    returnToPlace();
   });
 
   // Load correct page from URL on first visit
@@ -1434,6 +1466,23 @@
     }
     var path = location.pathname.replace(/^\/|\/$/g, '') || 'home';
     showPage(internalPages.indexOf(path) !== -1 ? path : 'home', false);
+    var top = history.state && history.state.top, from = '';
+    try {
+      from = sessionStorage.getItem('from') || '';
+      sessionStorage.removeItem('from');
+    } catch (err) { /* private mode */ }
+    function settle() {
+      if (from && path === 'portfolio') showCard(from, false);
+      else scrollPage(top || 0);
+    }
+    if (!top && !from) return;
+    settle();
+    // Text changes height when Söhne arrives: settle once more unless the reader has taken over
+    var moved = false;
+    ['wheel', 'touchstart', 'pointerdown', 'keydown'].forEach(function(type) {
+      window.addEventListener(type, function() { moved = true; }, { once: true, passive: true });
+    });
+    document.fonts.ready.then(function() { if (!moved) settle(); });
   })();
 
   // Contact form: inline validation, then send to Formspree with clear feedback

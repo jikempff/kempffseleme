@@ -791,6 +791,8 @@
       .sidebar { --vh: calc((100dvh - env(safe-area-inset-bottom, 0px)) / 100); }
       .sidebar { --nav-size: min(clamp(1.8rem, 3.2vw, 3.8rem), calc(4.9 * var(--vh))); padding-top: calc(2 * var(--vh)); padding-bottom: calc(2 * var(--vh)); }
       .logo-btn { margin-bottom: calc(3 * var(--vh)); }
+      /* Closer lines on the lowest screens keep the icons above the play buttons */
+      nav a { padding: clamp(0px, calc((100 * var(--vh) - 320px) / 70), 2px) 0; }
       .logo-btn svg { width: calc(9 * var(--vh)); height: calc(9 * var(--vh)); }
       .contact-link { margin-top: calc(2 * var(--vh)); }
       .social-icons { margin-top: calc(3 * var(--vh)); }

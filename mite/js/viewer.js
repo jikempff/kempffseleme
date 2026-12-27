@@ -244,12 +244,16 @@ export class Viewer {
     return r / Math.sin(Math.min(half, Math.atan(Math.tan(half) * this.camera.aspect))) * 1.05;
   }
 
+  /** The fitted view of the current mesh as getCamera() would give it, without moving the camera. */
+  fittedCamera() {
+    const c = this.center || new THREE.Vector3();
+    const p = c.clone().addScaledVector(new THREE.Vector3(-0.55, -0.85, 0.6).normalize(), this._fitDistance(this.sceneRadius));
+    return [...p.toArray(), ...c.toArray()];
+  }
+
   fit() {
-    const r = this.sceneRadius, c = this.center || new THREE.Vector3();
-    this.controls.target.copy(c);
-    const dist = this._fitDistance(r);
-    const dir = new THREE.Vector3(-0.55, -0.85, 0.6).normalize();
-    this.camera.position.copy(c).addScaledVector(dir, dist);
+    const f = this.fittedCamera(), dist = this._fitDistance(this.sceneRadius);
+    this.camera.position.fromArray(f, 0); this.controls.target.fromArray(f, 3);
     this.camera.near = Math.max(0.001, dist / 200);
     this.camera.far = dist * 20;
     this.camera.updateProjectionMatrix();
@@ -408,6 +412,28 @@ export class Viewer {
     this.controls.target.copy(c);
     this.camera.position.copy(c).addScaledVector(dir, dist);
     this.camera.updateProjectionMatrix();
+    this.controls.update();
+  }
+
+  /** Turns the view about its target by `az` around the vertical and `up` towards the top, in radians. */
+  turn(az, up) {
+    const o = this.camera.position.clone().sub(this.controls.target), r = o.length();
+    const a = Math.atan2(o.y, o.x) + az, p = Math.min(Math.PI - 1e-3, Math.max(1e-3, Math.acos(o.z / r) - up));
+    this.camera.position.copy(this.controls.target).add(new THREE.Vector3(r * Math.sin(p) * Math.cos(a), r * Math.sin(p) * Math.sin(a), r * Math.cos(p)));
+    this.controls.update();
+  }
+  /** Moves the view by a share of its height. */
+  pan(x, y) {
+    const e = this.camera.matrix.elements, h = 2 * this.camera.position.distanceTo(this.controls.target) * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
+    const d = new THREE.Vector3(e[0], e[1], e[2]).multiplyScalar(x * h).add(new THREE.Vector3(e[4], e[5], e[6]).multiplyScalar(y * h));
+    this.camera.position.add(d); this.controls.target.add(d);
+    this.controls.update();
+  }
+  /** Brings the eye `f` times as far from the target, between a close look and the whole model from afar. */
+  zoom(f) {
+    const o = this.camera.position.clone().sub(this.controls.target), r = o.length();
+    o.setLength(Math.min(20 * this.sceneRadius, Math.max(0.05 * this.sceneRadius, r * f)));
+    this.camera.position.copy(this.controls.target).add(o);
     this.controls.update();
   }
 
@@ -721,5 +747,13 @@ export class Viewer {
     this.canvas.addEventListener('pointerup', up);
   }
 
-  screenshot() { this.render(); return this.canvas.toDataURL('image/png'); }
+  /** The view as a PNG at least `width` pixels wide, sharper than the screen; `scale` = its pixels per screen pixel. */
+  screenshot(width = 2400) {
+    const r = this.renderer, was = r.getPixelRatio(), w = this.canvas.clientWidth, h = this.canvas.clientHeight;
+    const scale = Math.min(Math.max(was, width / w), 4096 / Math.max(w, h)); // 4096: what every WebGL 2 device draws
+    r.setPixelRatio(scale); this.render();
+    const url = this.canvas.toDataURL('image/png');
+    r.setPixelRatio(was); this.render();
+    return { url, scale };
+  }
 }

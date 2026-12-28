@@ -937,7 +937,7 @@
 
       /* The outline of the chosen link answers the tap at once */
       .sidebar nav a { transition: none; }
-      .mobile-logo, .hamburger, .sidebar a { -webkit-tap-highlight-color: transparent; }
+      .mobile-logo, .hamburger, .sidebar a, .lang a { -webkit-tap-highlight-color: transparent; }
       .mobile-logo, .hamburger { touch-action: manipulation; transition: transform 0.2s ease, opacity 0.2s ease; }
       .mobile-logo:active, .hamburger:active { transform: scale(0.9); }
       /* Three bars turn into a cross while the menu is open */
@@ -1008,8 +1008,8 @@
       .play-slider::-moz-range-thumb { width: 22px; height: 22px; border-radius: 50%; background: var(--fg); border: 3px solid var(--bg); }
       /* Logo and menu button stay legible over the drawings */
       .shell.play-mode .mobile-logo svg,
-      .shell.play-mode .hamburger svg,
-      .shell.play-mode .lang-top { filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 2px #fff); }
+      .shell.play-mode .hamburger svg { filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 2px #fff); }
+      .shell.play-mode .lang-top { background: linear-gradient(var(--bg), var(--bg)) center / 100% 30px no-repeat; }
     }
   </style>
   <!-- Cookie-free visit stats, self-hosted on the home NAS (Umami) -->
@@ -1147,7 +1147,7 @@
           <span class="work-sub">Madrid · 2018</span>
         </a></li>
       </ul>
-      <a href="/assets/portfolio.pdf" class="cv-download" target="_blank" rel="noopener">Full portfolio<span class="sr-only"> (PDF, 57 MB, opens in a new tab)</span></a>
+      <a href="/assets/portfolio.pdf" class="cv-download" target="_blank" rel="noopener">Full portfolio<span class="sr-only"> (PDF, 59 MB, opens in a new tab)</span></a>
     </section>
 
   </main>

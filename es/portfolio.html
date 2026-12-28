@@ -819,6 +819,7 @@
     @media (max-height: 540px) { .play-info { background: var(--bg); } }
 
     /* ── Mobile logo + hamburger (hidden on desktop) ── */
+    .top-strip { display: none; }
     .mobile-logo {
       display: none;
       position: fixed;
@@ -869,17 +870,18 @@
       .lang-top a { padding: 14px 0 14px 14px; }
       .lang-top a + a { padding: 14px 8px 14px 0; }
 
-      /* White strip behind the logo and menu icon, so scrolled text never shows through */
-      .shell:not(.home-mode):not(.play-mode) > header::before {
-        content: '';
+      /* White strip behind the logo and menu icon, so scrolled text never shows
+         through. A real element: iPhone Safari also paints its colour behind the clock,
+         and it skips pseudo-elements */
+      .shell:not(.home-mode):not(.play-mode) .top-strip {
+        display: block;
         position: fixed;
         top: 0;
         left: 0;
-        right: 0;
+        width: 100%;
         height: calc(env(safe-area-inset-top, 0px) + 78px);
-        background: var(--bg);
+        background-color: var(--bg);
         z-index: 90;
-        pointer-events: none;
       }
       .sidebar {
         position: fixed;
@@ -1013,6 +1015,7 @@
 
   <!-- Mobile logo + hamburger -->
   <header>
+  <div class="top-strip" aria-hidden="true"></div>
   <a class="mobile-logo" href="/es/" data-page="home" aria-label="kempff/seleme, inicio">
     <svg viewBox="0 0 566.9 566.9" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
       <polygon points="311.8,332.4 311.8,460.5 255.1,460.5 255.1,106.1 311.8,106.1 311.8,234.2 422.7,170.2 451.1,219.3 340.2,283.3 451.1,347.3 422.7,396.4"/>

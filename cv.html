@@ -145,6 +145,8 @@
       pointer-events: auto;
     }
 
+    @property --edge { syntax: '<length>'; inherits: true; initial-value: 0px; }
+
     /* Logo */
     .logo-btn {
       display: block;
@@ -185,9 +187,15 @@
       cursor: pointer;
     }
     nav a.active,
-    nav a:hover {
+    nav a:active {
       color: var(--bg);
       -webkit-text-stroke: 1px var(--fg);
+    }
+    @media (hover: hover) {
+      nav a:hover {
+        color: var(--bg);
+        -webkit-text-stroke: 1px var(--fg);
+      }
     }
     .shell.play-mode nav a:not(.active) {
       text-shadow:
@@ -226,17 +234,18 @@
       line-height: 0;
       transition: opacity 0.25s ease, transform 0.25s cubic-bezier(0.25, 0.46, 0.45, 0.94);
     }
-    .social-icons a:hover { opacity: 0.4; transform: translateY(-2px); }
+    @media (hover: hover) { .social-icons a:hover { opacity: 0.4; transform: translateY(-2px); } }
+    .social-icons a:active { opacity: 0.4; }
     .social-icons svg { width: clamp(16px, 1.3vw, 24px); height: clamp(16px, 1.3vw, 24px); }
 
     /* Language switch: beside the icons, or at the top right on phones */
     .lang { display: flex; align-items: center; font-size: clamp(0.9rem, 1vw, 1.2rem); letter-spacing: 0.04em; line-height: 1; }
     .lang a { display: block; color: var(--muted); text-decoration: none; line-height: 1; padding: 6px 0; }
     .lang a[aria-current] { color: var(--fg); font-weight: 500; }
-    .lang a:hover { color: var(--fg); }
+    @media (hover: hover) { .lang a:hover { color: var(--fg); } }
     .lang a + a::before { content: '/'; color: var(--muted); font-weight: 400; margin: 0 0.4em; }
     .social-icons .lang { margin-left: clamp(4px, 0.6vw, 12px); }
-    .social-icons .lang a:hover { opacity: 1; transform: none; }
+    .social-icons .lang a:is(:hover, :active) { opacity: 1; transform: none; }
     .lang-top { display: none; }
 
     /* ── Content pane ─────────────────────────── */
@@ -873,7 +882,7 @@
       /* White strip behind the logo and menu icon, so scrolled text never shows
          through. A real element: iPhone Safari also paints its colour behind the clock,
          and it skips pseudo-elements */
-      .shell:not(.home-mode):not(.play-mode) .top-strip {
+      .shell:not(.play-mode) .top-strip {
         display: block;
         position: fixed;
         top: 0;
@@ -883,65 +892,66 @@
         background-color: var(--bg);
         z-index: 90;
       }
+      /* The menu is a white sheet with a soft lower edge. It comes down from the header,
+         the page dissolves into it and the links appear; closing draws it back up.
+         The white goes ahead on .menu-overlay and the links follow on .sidebar, so text
+         never sits on top of the page. --edge is how far down the white reaches,
+         --soft-edge the depth of the gradient */
+      .sidebar, .menu-overlay {
+        --shut: calc(env(safe-area-inset-top, 0px) + 78px);
+        --edge: var(--shut);
+        --soft-edge: 260px;
+      }
       .sidebar {
         position: fixed;
         top: 0;
         left: 0;
         width: 100vw;
-        height: 100dvh;
-        padding: 22px 20px 20px;
+        /* Past the bottom of the screen, so nothing shows under Safari's toolbar */
+        height: calc(100lvh + 80px);
+        padding: 22px 20px calc(180px + env(safe-area-inset-bottom, 0px));
         min-width: 0;
         z-index: 99;
-        display: none;
-        opacity: 0;
-      }
-      .sidebar.open {
         display: flex;
-        opacity: 1;
+        background: var(--bg);
+        overscroll-behavior: contain;
+        visibility: hidden;
+        -webkit-mask-image: linear-gradient(to bottom, #000 calc(var(--edge) - var(--soft-edge)), transparent calc(var(--edge) - 0.45 * var(--soft-edge)));
+        mask-image: linear-gradient(to bottom, #000 calc(var(--edge) - var(--soft-edge)), transparent calc(var(--edge) - 0.45 * var(--soft-edge)));
+      }
+      .shell.play-mode .sidebar, .shell.play-mode .menu-overlay { --shut: 0px; }
+      .shell.play-mode .sidebar { background: var(--bg); }
+      .sidebar.open, .menu-overlay.active,
+      .shell.home-mode .sidebar, .shell.home-mode .menu-overlay {
+        --edge: calc(100lvh + 340px);
+        visibility: visible;
         pointer-events: auto;
-        animation: sidebarFadeIn 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
       }
-      @keyframes sidebarFadeIn {
-        from { opacity: 0; }
-        to { opacity: 1; }
-      }
-      /* Nav item stagger — slide from left */
-      .sidebar nav a {
-        opacity: 0;
-        transform: translateX(-28px);
-        transition: opacity 0.15s ease, transform 0.15s ease;
-      }
-      .sidebar.open nav a {
-        opacity: 1;
-        transform: translateX(0);
-        transition: opacity 0.45s ease, transform 0.5s cubic-bezier(0.16, 1, 0.3, 1);
-      }
-      .sidebar.open nav a:nth-child(1) { transition-delay: 0.08s; }
-      .sidebar.open nav a:nth-child(2) { transition-delay: 0.13s; }
-      .sidebar.open nav a:nth-child(3) { transition-delay: 0.18s; }
-      .sidebar.open nav a:nth-child(4) { transition-delay: 0.23s; }
-      .sidebar.open nav a:nth-child(5) { transition-delay: 0.28s; }
-      .sidebar.open nav a:nth-child(6) { transition-delay: 0.33s; }
-      .sidebar.open nav a:nth-child(7) { transition-delay: 0.38s; }
-      .sidebar.open nav a:nth-child(8) { transition-delay: 0.43s; }
-      /* Social icons stagger */
-      .sidebar .social-icons {
-        opacity: 0;
-        transform: translateX(-20px);
-        transition: opacity 0.15s ease, transform 0.15s ease;
-      }
-      .sidebar.open .social-icons {
-        opacity: 1;
-        transform: translateX(0);
-        transition: opacity 0.45s ease, transform 0.5s cubic-bezier(0.16, 1, 0.3, 1);
-        transition-delay: 0.44s;
-      }
-      /* Overlay behind menu (invisible, just catches taps to close) */
+      /* Closing is quicker than opening. No movement while the page first loads */
+      .shell.ready .sidebar, .shell.ready .menu-overlay { transition: --edge 0.38s cubic-bezier(0.5, 0, 0.2, 1), visibility 0s linear 0.38s; }
+      .shell.ready .sidebar.open, .shell.ready .menu-overlay.active,
+      .shell.ready.home-mode .sidebar, .shell.ready.home-mode .menu-overlay { transition: --edge 0.52s cubic-bezier(0.45, 0, 0.15, 1), visibility 0s; }
+      html.menu-open { overflow: hidden; }
+      /* A page uncovered by the sheet is already there: no fade on top of it */
+      .page.active.still { animation: none; }
+
+      /* The outline of the chosen link answers the tap at once */
+      .sidebar nav a { transition: none; }
+      .mobile-logo, .hamburger, .sidebar a { -webkit-tap-highlight-color: transparent; }
+      .mobile-logo, .hamburger { touch-action: manipulation; transition: transform 0.2s ease, opacity 0.2s ease; }
+      .mobile-logo:active, .hamburger:active { transform: scale(0.9); }
+      /* Three bars turn into a cross while the menu is open */
+      .hamburger rect { transform-box: fill-box; transform-origin: center; transition: transform 0.32s cubic-bezier(0.45, 0, 0.15, 1); }
+      .hamburger[aria-expanded="true"] rect:nth-child(1) { transform: translateY(113.4px) rotate(45deg); }
+      .hamburger[aria-expanded="true"] rect:nth-child(2) { transform: scaleX(0); }
+      .hamburger[aria-expanded="true"] rect:nth-child(3) { transform: translateY(-113.4px) rotate(-45deg); }
+      /* The white that goes ahead of the links */
       .menu-overlay {
         position: fixed;
         top: 0; left: 0;
-        width: 100vw; height: 100dvh;
-        background: transparent;
+        width: 100vw; height: calc(100lvh + 80px);
+        background: linear-gradient(to bottom, var(--bg) calc(var(--edge) - 0.8 * var(--soft-edge)), transparent var(--edge));
+        visibility: hidden;
         z-index: 98;
         pointer-events: none;
       }
@@ -950,14 +960,11 @@
       }
       .logo-btn { display: none; }
       /* Home on mobile: the menu is the landing page, not a blank screen */
-      .shell.home-mode .sidebar { display: flex; opacity: 1; }
-      .shell.home-mode .sidebar nav a,
-      .shell.home-mode .sidebar .social-icons { opacity: 1; transform: none; }
-      .shell.home-mode .hamburger { display: none; }
+      .shell.home-mode .hamburger { opacity: 0; visibility: hidden; }
       /* In play mode on mobile: disable pointer-events on hidden sidebar children */
       .shell.play-mode .sidebar * { pointer-events: none; }
       /* When menu is open in play mode, restore background + pointer events */
-      .shell.play-mode .sidebar.open { background: var(--bg); pointer-events: auto; }
+      .shell.play-mode .sidebar.open { pointer-events: auto; }
       .shell.play-mode .sidebar.open * { pointer-events: auto; }
       .sidebar { padding-top: calc(env(safe-area-inset-top, 0px) + 82px); }
       .content { padding: 22px 20px calc(env(safe-area-inset-bottom, 0px) + 40px); padding-top: calc(env(safe-area-inset-top, 0px) + 82px); }
@@ -1024,9 +1031,9 @@
   </a>
   <button class="hamburger" type="button" onclick="toggleMenu()" aria-label="Menu" aria-expanded="false" aria-controls="sidebar">
     <svg viewBox="0 0 566.9 566.9" fill="var(--fg)" aria-hidden="true" focusable="false">
-      <rect x="255.1" y="-7.15" width="56.7" height="354.4" transform="translate(453.5 -113.4) rotate(90)"/>
-      <rect x="255.1" y="219.65" width="56.7" height="354.4" transform="translate(680.3 113.4) rotate(90)"/>
-      <rect x="255.1" y="106.25" width="56.7" height="354.4" transform="translate(566.9 0) rotate(90)"/>
+      <rect x="106.25" y="141.7" width="354.4" height="56.7"/>
+      <rect x="106.25" y="255.1" width="354.4" height="56.7"/>
+      <rect x="106.25" y="368.5" width="354.4" height="56.7"/>
     </svg>
   </button>
   <div class="lang lang-top" role="group" aria-label="Language"><a href="/cv" data-lang="en" hreflang="en" lang="en" aria-label="English" aria-current="true">en</a><a href="/es/cv" data-lang="es" hreflang="es" lang="es" aria-label="Español">es</a></div>
@@ -1416,6 +1423,9 @@
     overlay.classList.toggle('active', open);
     burger.setAttribute('aria-expanded', open ? 'true' : 'false');
     burger.setAttribute('aria-label', open ? words.closeMenu : words.menu);
+    // The page behind stays where it was and out of reach
+    document.documentElement.classList.toggle('menu-open', open);
+    document.querySelector('.content').inert = open;
   }
   function toggleMenu() {
     const open = !document.querySelector('.sidebar').classList.contains('open');
@@ -1426,6 +1436,15 @@
     }
   }
   function closeMenu() { setMenu(false); }
+  const phone = matchMedia('(max-width: 540px)');
+  // Turning the phone hides the menu button, so the menu cannot stay open
+  phone.addEventListener('change', closeMenu);
+  // Coming back with the browser's own copy of a page left through the menu
+  window.addEventListener('pageshow', function(e) { if (e.persisted) closeMenu(); });
+  // iPhone scrolls the page under a fixed menu unless the drag itself is stopped
+  document.querySelector('.sidebar').addEventListener('touchmove', function(e) {
+    if (phone.matches && e.touches.length === 1 && this.scrollHeight <= this.clientHeight) e.preventDefault();
+  }, { passive: false });
   document.addEventListener('keydown', function(e) {
     if (e.key === 'Escape' && document.querySelector('.sidebar').classList.contains('open')) {
       closeMenu();
@@ -1459,13 +1478,18 @@
     if (moveFocus) card.focus({ preventScroll: true });
   }
 
+  let homeTimer = 0;
   function showPage(id, pushState, moveFocus) {
+    clearTimeout(homeTimer);
     if (id !== 'home' && internalPages.indexOf(id) === -1) id = 'home';
     // Pages built by pages.py hold one section each; the others are a normal visit away
     if (pushState !== false) keepPlace();
     if (!document.getElementById(id)) { location.assign(urlOf(id)); return; }
+    // On phones the menu, or the home screen, covers the change and then draws back
+    const covered = phone.matches && (document.querySelector('.sidebar').classList.contains('open') || document.querySelector('.shell').classList.contains('home-mode'));
     document.querySelectorAll('.page').forEach(p => {
       p.classList.toggle('active', p.id === id);
+      p.classList.toggle('still', covered && p.id === id);
     });
     internalPages.forEach(p => {
       const el = document.getElementById('nav-' + p);
@@ -1503,6 +1527,15 @@
     const from = a.classList.contains('work-back') && current ? current.id : '';
     if (from && !document.getElementById(id)) {
       try { sessionStorage.setItem('from', from); } catch (err) { /* private mode: the grid opens at the top */ }
+    }
+    // On phones the menu is drawn over the page first, and the page changes underneath
+    const shell = document.querySelector('.shell');
+    if (id === 'home' && phone.matches && document.getElementById('home') && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      keepPlace();
+      shell.classList.add('home-mode');
+      clearTimeout(homeTimer);
+      homeTimer = setTimeout(function() { showPage('home', true, false); }, 540);
+      return;
     }
     showPage(id, true, e.detail === 0);
     if (from) showCard(from, e.detail === 0);
@@ -1552,6 +1585,9 @@
     });
     document.fonts.ready.then(function() { if (!moved) settle(); });
   })();
+
+  // The first screen is drawn still; from here on the menu moves
+  requestAnimationFrame(function() { requestAnimationFrame(function() { document.querySelector('.shell').classList.add('ready'); }); });
 
   // Contact form: inline validation, then send to Formspree with clear feedback
   (function() {

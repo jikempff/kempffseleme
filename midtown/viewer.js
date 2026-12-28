@@ -331,7 +331,7 @@ const aim=e=>{const b=el.getBoundingClientRect();m2.set((e.clientX-b.left)/b.wid
 const under=e=>{aim(e);let best=null;for(const h of hits){if(!h.m)continue;const x=ray.intersectObject(h.m)[0];if(x&&(!best||x.distance<best.x.distance))best={x,h}}
   if(!best)return null;const i=best.x.faceIndex*9;return best.h.own.find(o=>i>=o[0]&&i<o[1])[2]};
 const line=d=>d.s===2?'not calculated':`${len(d.cap)}, ${area(d.allow)} allowed`;
-function choose(d){pick=d;$('card').hidden=!d;if(d){$('card').innerHTML=`<button type="button">${key(d.s,tone(d))}<span><b>${esc(d.name)}</b><br>${line(d)}</span><span aria-hidden="true">&rarr;</span></button>`;$('card').firstChild.onclick=()=>go(d.id,true)}ring3(d)}
+function choose(d){pick=d;$('card').hidden=!d;if(d){$('card').innerHTML=`<button type="button">${key(d.s,tone(d))}<span><b>${esc(d.name)}</b><br>${line(d)}</span><svg class="arrow" aria-hidden="true" focusable="false"><use href="#arrow"/></svg></button>`;$('card').firstChild.onclick=()=>go(d.id,true)}ring3(d)}
 let down=null,busy=false;
 el.addEventListener('pointerdown',e=>{down=down?{many:true}:{x:e.clientX,y:e.clientY}});
 addEventListener('pointercancel',()=>down=null);

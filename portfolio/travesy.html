@@ -350,6 +350,10 @@
     .work-chart text { font: 400 20px 'Sohne', Helvetica, Arial, sans-serif; fill: #0a0a0a; }
     .work-card:hover img { transform: scale(1.03); }
     .work-name { display: block; font-weight: 500; line-height: 1.35; }
+    /* Arrow: the arms of the k. Centred on the lowercase letters (x-height 0.524em) */
+    .arrow { width: 0.617em; height: 0.64em; vertical-align: baseline; transform: translateY(0.058em); }
+    .arrow-back { transform: translateY(0.058em) scaleX(-1); }
+    .work-next .arrow { margin-left: 0.1em; }
     .work-sub { display: block; font-size: clamp(0.72rem, 0.85vw, 1rem); letter-spacing: 0.04em; color: var(--muted); }
     .work-back { display: inline-block; color: var(--fg); text-decoration: none; font-size: clamp(0.8rem, 0.95vw, 1.05rem); letter-spacing: 0.04em; margin-bottom: clamp(16px, 2vw, 28px); padding: 4px 0; }
     .work-back:hover, .work-next:hover .work-next-name { color: var(--muted); }
@@ -633,7 +637,7 @@
     .play-switch-next { right: calc(env(safe-area-inset-right, 0px) + 20px); }
     .play-switch-prev { left: calc(env(safe-area-inset-left, 0px) + 20px); }
     .play-switch:hover { background: var(--soft); transform: translateY(-2px); }
-    .play-switch svg { stroke: var(--bg); }
+    .play-switch .arrow { width: 0.87em; height: 0.9em; translate: 0 -0.058em; }
 
     .play-info {
       position: absolute;
@@ -1017,6 +1021,7 @@
   <script type="application/ld+json">{"@context": "https://schema.org", "@type": "CreativeWork", "name": "travesy", "url": "https://kempffsele.me/portfolio/travesy", "description": "Studio project, El Pardo, Madrid, 2017. A tower-like passage built from ramps that turn to frame particular views of the landscape. It would be used for birdwatching in El Pardo, Madrid.", "inLanguage": "en", "image": "https://kempffsele.me/assets/share/travesy.jpg", "isPartOf": {"@type": "WebSite", "name": "kempff/seleme", "url": "https://kempffsele.me/"}, "dateCreated": "2017"}</script>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><symbol id="arrow" viewBox="0.4 0.4 10.8 11.2"><path d="M1 1.4 9 6 1 10.6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-miterlimit="9"/></symbol></svg>
 <div class="shell">
 
   <a class="skip-link" href="#main">Skip to content</a>
@@ -1091,7 +1096,7 @@
   <main class="content" id="main" tabindex="-1">
 
     <section class="page active work-page" id="portfolio/travesy" aria-label="travesy">
-      <a class="work-back" href="/portfolio" data-page="portfolio"><span aria-hidden="true">&larr;</span> all projects</a>
+      <a class="work-back" href="/portfolio" data-page="portfolio"><svg class="arrow arrow-back" aria-hidden="true" focusable="false"><use href="#arrow"/></svg> all projects</a>
       <h1 class="cv-name">travesy</h1>
       <div class="work-intro">
         <dl class="work-meta"><div><dt>type</dt><dd>Studio project</dd></div><div><dt>place</dt><dd>El Pardo, Madrid</dd></div><div><dt>year</dt><dd>2017</dd></div><div><dt>professors</dt><dd>Juan Carlos Arnuncio and Emilio Pemjean</dd></div></dl>
@@ -1100,7 +1105,7 @@
       <div class="work-figures">
         <figure class="work-figure"><a href="/assets/portfolio/travesy-axonometric.webp" target="_blank" rel="noopener"><img src="/assets/portfolio/travesy-axonometric-800.webp" srcset="/assets/portfolio/travesy-axonometric-800.webp 800w, /assets/portfolio/travesy-axonometric.webp 1600w" sizes="(max-width: 860px) 92vw, 55vw" width="1600" height="2436" loading="lazy" decoding="async" alt="travesy: axonometric"><span class="sr-only"> (full size, opens in a new tab)</span></a><figcaption>Axonometric</figcaption></figure>
       </div>
-      <a class="work-next" href="/portfolio/glasshouse" data-page="portfolio/glasshouse"><span class="work-sub">next project</span><span class="work-next-name">glasshouse <span aria-hidden="true">&rarr;</span></span></a>
+      <a class="work-next" href="/portfolio/glasshouse" data-page="portfolio/glasshouse"><span class="work-sub">next project</span><span class="work-next-name">glasshouse&nbsp;<svg class="arrow" aria-hidden="true" focusable="false"><use href="#arrow"/></svg></span></a>
     </section>
 
   </main>

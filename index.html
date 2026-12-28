@@ -349,6 +349,10 @@
     .work-chart text { font: 400 20px 'Sohne', Helvetica, Arial, sans-serif; fill: #0a0a0a; }
     .work-card:hover img { transform: scale(1.03); }
     .work-name { display: block; font-weight: 500; line-height: 1.35; }
+    /* Arrow: the arms of the k. Centred on the lowercase letters (x-height 0.524em) */
+    .arrow { width: 0.617em; height: 0.64em; vertical-align: baseline; transform: translateY(0.058em); }
+    .arrow-back { transform: translateY(0.058em) scaleX(-1); }
+    .work-next .arrow { margin-left: 0.1em; }
     .work-sub { display: block; font-size: clamp(0.72rem, 0.85vw, 1rem); letter-spacing: 0.04em; color: var(--muted); }
     .work-back { display: inline-block; color: var(--fg); text-decoration: none; font-size: clamp(0.8rem, 0.95vw, 1.05rem); letter-spacing: 0.04em; margin-bottom: clamp(16px, 2vw, 28px); padding: 4px 0; }
     .work-back:hover, .work-next:hover .work-next-name { color: var(--muted); }
@@ -632,7 +636,7 @@
     .play-switch-next { right: calc(env(safe-area-inset-right, 0px) + 20px); }
     .play-switch-prev { left: calc(env(safe-area-inset-left, 0px) + 20px); }
     .play-switch:hover { background: var(--soft); transform: translateY(-2px); }
-    .play-switch svg { stroke: var(--bg); }
+    .play-switch .arrow { width: 0.87em; height: 0.9em; translate: 0 -0.058em; }
 
     .play-info {
       position: absolute;
@@ -1015,6 +1019,7 @@
   <script defer src="https://stats.kempffsele.me/script.js" data-website-id="9d7d4732-6556-455f-a46a-ff256104b098" data-domains="kempffsele.me"></script>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><symbol id="arrow" viewBox="0.4 0.4 10.8 11.2"><path d="M1 1.4 9 6 1 10.6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-miterlimit="9"/></symbol></svg>
 <div class="shell">
 
   <a class="skip-link" href="#main">Skip to content</a>
@@ -1213,7 +1218,7 @@
     </section>
 
     <section class="page work-page" id="portfolio/super-man" aria-label="super m.a.n.">
-      <a class="work-back" href="/portfolio" data-page="portfolio"><span aria-hidden="true">&larr;</span> all projects</a>
+      <a class="work-back" href="/portfolio" data-page="portfolio"><svg class="arrow arrow-back" aria-hidden="true" focusable="false"><use href="#arrow"/></svg> all projects</a>
       <h1 class="cv-name">super m.a.n.</h1>
       <div class="work-intro">
         <dl class="work-meta"><div><dt>type</dt><dd>Master’s thesis</dd></div><div><dt>place</dt><dd>Madrid</dd></div><div><dt>year</dt><dd>2022–2023</dd></div><div><dt>professors</dt><dd>Víctor Navarro and Juan Herreros</dd></div></dl>
@@ -1230,11 +1235,11 @@
         <figure class="work-figure"><a href="/assets/portfolio/super-man-plan.webp" target="_blank" rel="noopener"><img src="/assets/portfolio/super-man-plan-800.webp" srcset="/assets/portfolio/super-man-plan-800.webp 800w, /assets/portfolio/super-man-plan.webp 2200w" sizes="(max-width: 860px) 92vw, 55vw" width="2200" height="1549" loading="lazy" decoding="async" alt="super m.a.n.: fifth floor plan"><span class="sr-only"> (full size, opens in a new tab)</span></a><figcaption>Fifth floor plan</figcaption></figure>
         <figure class="work-figure"><a href="/assets/portfolio/super-man-skin.webp" target="_blank" rel="noopener"><img src="/assets/portfolio/super-man-skin-800.webp" srcset="/assets/portfolio/super-man-skin-800.webp 800w, /assets/portfolio/super-man-skin.webp 2200w" sizes="(max-width: 860px) 92vw, 55vw" width="2200" height="1549" loading="lazy" decoding="async" alt="super m.a.n.: the skin as a project strategy"><span class="sr-only"> (full size, opens in a new tab)</span></a><figcaption>The skin as a project strategy</figcaption></figure>
       </div>
-      <a class="work-next" href="/portfolio/scoring-the-sky" data-page="portfolio/scoring-the-sky"><span class="work-sub">next project</span><span class="work-next-name">scoring the sky <span aria-hidden="true">&rarr;</span></span></a>
+      <a class="work-next" href="/portfolio/scoring-the-sky" data-page="portfolio/scoring-the-sky"><span class="work-sub">next project</span><span class="work-next-name">scoring the sky&nbsp;<svg class="arrow" aria-hidden="true" focusable="false"><use href="#arrow"/></svg></span></a>
     </section>
 
     <section class="page work-page" id="portfolio/scoring-the-sky" aria-label="scoring the sky">
-      <a class="work-back" href="/portfolio" data-page="portfolio"><span aria-hidden="true">&larr;</span> all projects</a>
+      <a class="work-back" href="/portfolio" data-page="portfolio"><svg class="arrow arrow-back" aria-hidden="true" focusable="false"><use href="#arrow"/></svg> all projects</a>
       <h1 class="cv-name">scoring the sky</h1>
       <div class="work-intro">
         <dl class="work-meta"><div><dt>type</dt><dd>Master’s thesis</dd></div><div><dt>place</dt><dd>New York City</dd></div><div><dt>year</dt><dd>2026</dd></div><div><dt>supervisor</dt><dd>Christopher Leung</dd></div><div><dt>award</dt><dd>Alasdair Turner Prize</dd></div></dl>
@@ -1247,11 +1252,11 @@
         <figure class="work-figure"><a href="/assets/portfolio/scoring-the-sky-chart.webp" target="_blank" rel="noopener"><img src="/assets/portfolio/scoring-the-sky-chart-800.webp" srcset="/assets/portfolio/scoring-the-sky-chart-800.webp 800w, /assets/portfolio/scoring-the-sky-chart.webp 2200w" sizes="(max-width: 860px) 92vw, 55vw" width="2200" height="953" loading="lazy" decoding="async" alt="scoring the sky: the Daylight Evaluation Chart, read from the street centreline"><span class="sr-only"> (full size, opens in a new tab)</span></a><figcaption>The Daylight Evaluation Chart, read from the street centreline</figcaption></figure>
         <figure class="work-figure"><a href="/assets/portfolio/scoring-the-sky-map.webp" target="_blank" rel="noopener"><img src="/assets/portfolio/scoring-the-sky-map-800.webp" srcset="/assets/portfolio/scoring-the-sky-map-800.webp 800w, /assets/portfolio/scoring-the-sky-map.webp 2000w" sizes="(max-width: 860px) 92vw, 55vw" width="2000" height="2004" loading="lazy" decoding="async" alt="scoring the sky: the fifteen buildings among Midtown’s office stock"><span class="sr-only"> (full size, opens in a new tab)</span></a><figcaption>The fifteen buildings among Midtown’s office stock</figcaption></figure>
       </div>
-      <a class="work-next" href="/portfolio/morphogenetic-midtown" data-page="portfolio/morphogenetic-midtown"><span class="work-sub">next project</span><span class="work-next-name">morphogenetic midtown <span aria-hidden="true">&rarr;</span></span></a>
+      <a class="work-next" href="/portfolio/morphogenetic-midtown" data-page="portfolio/morphogenetic-midtown"><span class="work-sub">next project</span><span class="work-next-name">morphogenetic midtown&nbsp;<svg class="arrow" aria-hidden="true" focusable="false"><use href="#arrow"/></svg></span></a>
     </section>
 
     <section class="page work-page" id="portfolio/morphogenetic-midtown" aria-label="morphogenetic midtown">
-      <a class="work-back" href="/portfolio" data-page="portfolio"><span aria-hidden="true">&larr;</span> all projects</a>
+      <a class="work-back" href="/portfolio" data-page="portfolio"><svg class="arrow arrow-back" aria-hidden="true" focusable="false"><use href="#arrow"/></svg> all projects</a>
       <h1 class="cv-name">morphogenetic midtown</h1>
       <div class="work-intro">
         <dl class="work-meta"><div><dt>type</dt><dd>Programming project</dd></div><div><dt>place</dt><dd>New York City</dd></div><div><dt>year</dt><dd>2026</dd></div><div><dt>professor</dt><dd>Martha Tsigkari</dd></div></dl>
@@ -1262,11 +1267,11 @@
         <figure class="work-figure"><a href="/assets/portfolio/morphogenetic-midtown-generations.webp" target="_blank" rel="noopener"><img src="/assets/portfolio/morphogenetic-midtown-generations-800.webp" srcset="/assets/portfolio/morphogenetic-midtown-generations-800.webp 800w, /assets/portfolio/morphogenetic-midtown-generations.webp 2200w" sizes="(max-width: 860px) 92vw, 55vw" width="2200" height="1512" loading="lazy" decoding="async" alt="morphogenetic midtown: generated variations"><span class="sr-only"> (full size, opens in a new tab)</span></a><figcaption>Generated variations</figcaption></figure>
         <figure class="work-figure"><a href="/assets/portfolio/morphogenetic-midtown-algorithm.webp" target="_blank" rel="noopener"><img src="/assets/portfolio/morphogenetic-midtown-algorithm-800.webp" srcset="/assets/portfolio/morphogenetic-midtown-algorithm-800.webp 800w, /assets/portfolio/morphogenetic-midtown-algorithm.webp 1800w" sizes="(max-width: 860px) 92vw, 55vw" width="1800" height="1804" loading="lazy" decoding="async" alt="morphogenetic midtown: the algorithm"><span class="sr-only"> (full size, opens in a new tab)</span></a><figcaption>The algorithm</figcaption></figure>
       </div>
-      <a class="work-next" href="/portfolio/iberian-pavilion" data-page="portfolio/iberian-pavilion"><span class="work-sub">next project</span><span class="work-next-name">iberian pavilion + italo-iberian foundation <span aria-hidden="true">&rarr;</span></span></a>
+      <a class="work-next" href="/portfolio/iberian-pavilion" data-page="portfolio/iberian-pavilion"><span class="work-sub">next project</span><span class="work-next-name">iberian pavilion + italo-iberian foundation&nbsp;<svg class="arrow" aria-hidden="true" focusable="false"><use href="#arrow"/></svg></span></a>
     </section>
 
     <section class="page work-page" id="portfolio/iberian-pavilion" aria-label="iberian pavilion + italo-iberian foundation">
-      <a class="work-back" href="/portfolio" data-page="portfolio"><span aria-hidden="true">&larr;</span> all projects</a>
+      <a class="work-back" href="/portfolio" data-page="portfolio"><svg class="arrow arrow-back" aria-hidden="true" focusable="false"><use href="#arrow"/></svg> all projects</a>
       <h1 class="cv-name">iberian pavilion + italo-iberian foundation</h1>
       <div class="work-intro">
         <dl class="work-meta"><div><dt>type</dt><dd>Studio project</dd></div><div><dt>place</dt><dd>Venice</dd></div><div><dt>year</dt><dd>2022</dd></div><div><dt>professor</dt><dd>Gonzalo Moure</dd></div></dl>
@@ -1281,11 +1286,11 @@
         <figure class="work-figure"><a href="/assets/portfolio/iberian-pavilion-plans.webp" target="_blank" rel="noopener"><img src="/assets/portfolio/iberian-pavilion-plans-800.webp" srcset="/assets/portfolio/iberian-pavilion-plans-800.webp 800w, /assets/portfolio/iberian-pavilion-plans.webp 2200w" sizes="(max-width: 860px) 92vw, 55vw" width="2200" height="1549" loading="lazy" decoding="async" alt="iberian pavilion + italo-iberian foundation: current state and ground floor"><span class="sr-only"> (full size, opens in a new tab)</span></a><figcaption>Current state and ground floor</figcaption></figure>
         <figure class="work-figure"><a href="/assets/portfolio/iberian-pavilion-floors.webp" target="_blank" rel="noopener"><img src="/assets/portfolio/iberian-pavilion-floors-800.webp" srcset="/assets/portfolio/iberian-pavilion-floors-800.webp 800w, /assets/portfolio/iberian-pavilion-floors.webp 2200w" sizes="(max-width: 860px) 92vw, 55vw" width="2200" height="1549" loading="lazy" decoding="async" alt="iberian pavilion + italo-iberian foundation: first and second floors"><span class="sr-only"> (full size, opens in a new tab)</span></a><figcaption>First and second floors</figcaption></figure>
       </div>
-      <a class="work-next" href="/portfolio/asymptotic-gridshells" data-page="portfolio/asymptotic-gridshells"><span class="work-sub">next project</span><span class="work-next-name">asymptotic gridshells <span aria-hidden="true">&rarr;</span></span></a>
+      <a class="work-next" href="/portfolio/asymptotic-gridshells" data-page="portfolio/asymptotic-gridshells"><span class="work-sub">next project</span><span class="work-next-name">asymptotic gridshells&nbsp;<svg class="arrow" aria-hidden="true" focusable="false"><use href="#arrow"/></svg></span></a>
     </section>
 
     <section class="page work-page" id="portfolio/asymptotic-gridshells" aria-label="asymptotic gridshells">
-      <a class="work-back" href="/portfolio" data-page="portfolio"><span aria-hidden="true">&larr;</span> all projects</a>
+      <a class="work-back" href="/portfolio" data-page="portfolio"><svg class="arrow arrow-back" aria-hidden="true" focusable="false"><use href="#arrow"/></svg> all projects</a>
       <h1 class="cv-name">asymptotic gridshells</h1>
       <div class="work-intro">
         <dl class="work-meta"><div><dt>type</dt><dd>Digital studio project</dd></div><div><dt>year</dt><dd>2025–2026</dd></div><div><dt>professors</dt><dd>Sherif Tarabishy, Marcin Kosicki, Adam Davis, Vishu Booshan, Tommaso Casucci and Valentina Soana</dd></div><div><dt>team</dt><dd>Team project</dd></div></dl>
@@ -1297,11 +1302,11 @@
         <figure class="work-figure"><a href="/assets/portfolio/asymptotic-gridshells-stages.webp" target="_blank" rel="noopener"><img src="/assets/portfolio/asymptotic-gridshells-stages-800.webp" srcset="/assets/portfolio/asymptotic-gridshells-stages-800.webp 800w, /assets/portfolio/asymptotic-gridshells-stages.webp 2000w" sizes="(max-width: 860px) 92vw, 55vw" width="2000" height="1434" loading="lazy" decoding="async" alt="asymptotic gridshells: stages of flattening"><span class="sr-only"> (full size, opens in a new tab)</span></a><figcaption>Stages of flattening</figcaption></figure>
         <figure class="work-figure"><a href="/assets/portfolio/asymptotic-gridshells-cases.webp" target="_blank" rel="noopener"><img src="/assets/portfolio/asymptotic-gridshells-cases-800.webp" srcset="/assets/portfolio/asymptotic-gridshells-cases-800.webp 800w, /assets/portfolio/asymptotic-gridshells-cases.webp 1800w" sizes="(max-width: 860px) 92vw, 55vw" width="1800" height="1812" loading="lazy" decoding="async" alt="asymptotic gridshells: the six case studies"><span class="sr-only"> (full size, opens in a new tab)</span></a><figcaption>The six case studies</figcaption></figure>
       </div>
-      <a class="work-next" href="/portfolio/mnau" data-page="portfolio/mnau"><span class="work-sub">next project</span><span class="work-next-name">mnau <span aria-hidden="true">&rarr;</span></span></a>
+      <a class="work-next" href="/portfolio/mnau" data-page="portfolio/mnau"><span class="work-sub">next project</span><span class="work-next-name">mnau&nbsp;<svg class="arrow" aria-hidden="true" focusable="false"><use href="#arrow"/></svg></span></a>
     </section>
 
     <section class="page work-page" id="portfolio/mnau" aria-label="mnau">
-      <a class="work-back" href="/portfolio" data-page="portfolio"><span aria-hidden="true">&larr;</span> all projects</a>
+      <a class="work-back" href="/portfolio" data-page="portfolio"><svg class="arrow arrow-back" aria-hidden="true" focusable="false"><use href="#arrow"/></svg> all projects</a>
       <h1 class="cv-name">mnau</h1>
       <div class="work-intro">
         <dl class="work-meta"><div><dt>type</dt><dd>Studio project</dd></div><div><dt>place</dt><dd>Madrid</dd></div><div><dt>year</dt><dd>2021</dd></div><div><dt>professor</dt><dd>Gonzalo Moure</dd></div></dl>
@@ -1313,11 +1318,11 @@
         <figure class="work-figure"><a href="/assets/portfolio/mnau-plan.webp" target="_blank" rel="noopener"><img src="/assets/portfolio/mnau-plan-800.webp" srcset="/assets/portfolio/mnau-plan-800.webp 800w, /assets/portfolio/mnau-plan.webp 2000w" sizes="(max-width: 860px) 92vw, 55vw" width="2000" height="2000" loading="lazy" decoding="async" alt="mnau: ground floor plan"><span class="sr-only"> (full size, opens in a new tab)</span></a><figcaption>Ground floor plan</figcaption></figure>
         <figure class="work-figure"><a href="/assets/portfolio/mnau-long-section.webp" target="_blank" rel="noopener"><img src="/assets/portfolio/mnau-long-section-800.webp" srcset="/assets/portfolio/mnau-long-section-800.webp 800w, /assets/portfolio/mnau-long-section.webp 2400w" sizes="(max-width: 860px) 92vw, 55vw" width="2400" height="670" loading="lazy" decoding="async" alt="mnau: longitudinal section"><span class="sr-only"> (full size, opens in a new tab)</span></a><figcaption>Longitudinal section</figcaption></figure>
       </div>
-      <a class="work-next" href="/portfolio/casas-vivas" data-page="portfolio/casas-vivas"><span class="work-sub">next project</span><span class="work-next-name">casas vivas <span aria-hidden="true">&rarr;</span></span></a>
+      <a class="work-next" href="/portfolio/casas-vivas" data-page="portfolio/casas-vivas"><span class="work-sub">next project</span><span class="work-next-name">casas vivas&nbsp;<svg class="arrow" aria-hidden="true" focusable="false"><use href="#arrow"/></svg></span></a>
     </section>
 
     <section class="page work-page" id="portfolio/casas-vivas" aria-label="casas vivas">
-      <a class="work-back" href="/portfolio" data-page="portfolio"><span aria-hidden="true">&larr;</span> all projects</a>
+      <a class="work-back" href="/portfolio" data-page="portfolio"><svg class="arrow arrow-back" aria-hidden="true" focusable="false"><use href="#arrow"/></svg> all projects</a>
       <h1 class="cv-name">casas vivas</h1>
       <div class="work-intro">
         <dl class="work-meta"><div><dt>type</dt><dd>Green technologies research</dd></div><div><dt>place</dt><dd>San Rafael, Mendoza</dd></div><div><dt>year</dt><dd>2021</dd></div><div><dt>professor</dt><dd>Ferdinand Ludwig</dd></div><div><dt>team</dt><dd>Team project</dd></div></dl>
@@ -1328,11 +1333,11 @@
         <figure class="work-figure"><a href="/assets/portfolio/casas-vivas-development.webp" target="_blank" rel="noopener"><img src="/assets/portfolio/casas-vivas-development-800.webp" srcset="/assets/portfolio/casas-vivas-development-800.webp 800w, /assets/portfolio/casas-vivas-development-1600.webp 1600w, /assets/portfolio/casas-vivas-development.webp 2250w" sizes="(max-width: 860px) 92vw, 55vw" width="2250" height="3171" loading="lazy" decoding="async" alt="casas vivas: the buildings’ development over time"><span class="sr-only"> (full size, opens in a new tab)</span></a><figcaption>The buildings’ development over time</figcaption></figure>
         <figure class="work-figure"><a href="/assets/portfolio/casas-vivas-drawings.webp" target="_blank" rel="noopener"><img src="/assets/portfolio/casas-vivas-drawings-800.webp" srcset="/assets/portfolio/casas-vivas-drawings-800.webp 800w, /assets/portfolio/casas-vivas-drawings-1600.webp 1600w, /assets/portfolio/casas-vivas-drawings.webp 3000w" sizes="(max-width: 860px) 92vw, 55vw" width="3000" height="2656" loading="lazy" decoding="async" alt="casas vivas: the four buildings"><span class="sr-only"> (full size, opens in a new tab)</span></a><figcaption>The four buildings</figcaption></figure>
       </div>
-      <a class="work-next" href="/portfolio/uru-uru" data-page="portfolio/uru-uru"><span class="work-sub">next project</span><span class="work-next-name">uru-uru <span aria-hidden="true">&rarr;</span></span></a>
+      <a class="work-next" href="/portfolio/uru-uru" data-page="portfolio/uru-uru"><span class="work-sub">next project</span><span class="work-next-name">uru-uru&nbsp;<svg class="arrow" aria-hidden="true" focusable="false"><use href="#arrow"/></svg></span></a>
     </section>
 
     <section class="page work-page" id="portfolio/uru-uru" aria-label="uru-uru">
-      <a class="work-back" href="/portfolio" data-page="portfolio"><span aria-hidden="true">&larr;</span> all projects</a>
+      <a class="work-back" href="/portfolio" data-page="portfolio"><svg class="arrow arrow-back" aria-hidden="true" focusable="false"><use href="#arrow"/></svg> all projects</a>
       <h1 class="cv-name">uru-uru</h1>
       <div class="work-intro">
         <dl class="work-meta"><div><dt>type</dt><dd>Studio project</dd></div><div><dt>place</dt><dd>Chipaya, Bolivia</dd></div><div><dt>year</dt><dd>2019</dd></div><div><dt>professors</dt><dd>Victoria Acebo and Paula Montoya</dd></div></dl>
@@ -1341,11 +1346,11 @@
       <div class="work-figures">
         <figure class="work-figure"><a href="/assets/portfolio/uru-uru-drawings.webp" target="_blank" rel="noopener"><img src="/assets/portfolio/uru-uru-drawings-800.webp" srcset="/assets/portfolio/uru-uru-drawings-800.webp 800w, /assets/portfolio/uru-uru-drawings.webp 2000w" sizes="(max-width: 860px) 92vw, 55vw" width="2000" height="2043" loading="lazy" decoding="async" alt="uru-uru: floor plan, roof plan and exploded perspective"><span class="sr-only"> (full size, opens in a new tab)</span></a><figcaption>Floor plan, roof plan and exploded perspective</figcaption></figure>
       </div>
-      <a class="work-next" href="/portfolio/eixo-atlantico" data-page="portfolio/eixo-atlantico"><span class="work-sub">next project</span><span class="work-next-name">eixo atlántico <span aria-hidden="true">&rarr;</span></span></a>
+      <a class="work-next" href="/portfolio/eixo-atlantico" data-page="portfolio/eixo-atlantico"><span class="work-sub">next project</span><span class="work-next-name">eixo atlántico&nbsp;<svg class="arrow" aria-hidden="true" focusable="false"><use href="#arrow"/></svg></span></a>
     </section>
 
     <section class="page work-page" id="portfolio/eixo-atlantico" aria-label="eixo atlántico">
-      <a class="work-back" href="/portfolio" data-page="portfolio"><span aria-hidden="true">&larr;</span> all projects</a>
+      <a class="work-back" href="/portfolio" data-page="portfolio"><svg class="arrow arrow-back" aria-hidden="true" focusable="false"><use href="#arrow"/></svg> all projects</a>
       <h1 class="cv-name">eixo atlántico</h1>
       <div class="work-intro">
         <dl class="work-meta"><div><dt>type</dt><dd>Studio project</dd></div><div><dt>place</dt><dd>Vigo, Viana do Castelo, Matosinhos</dd></div><div><dt>year</dt><dd>2020</dd></div><div><dt>professors</dt><dd>Ginés Garrido and Arturo Franco</dd></div></dl>
@@ -1356,11 +1361,11 @@
         <figure class="work-figure"><a href="/assets/portfolio/eixo-atlantico-vigo.webp" target="_blank" rel="noopener"><img src="/assets/portfolio/eixo-atlantico-vigo-800.webp" srcset="/assets/portfolio/eixo-atlantico-vigo-800.webp 800w, /assets/portfolio/eixo-atlantico-vigo.webp 2200w" sizes="(max-width: 860px) 92vw, 55vw" width="2200" height="1506" loading="lazy" decoding="async" alt="eixo atlántico: vigo"><span class="sr-only"> (full size, opens in a new tab)</span></a><figcaption>Vigo</figcaption></figure>
         <figure class="work-figure"><a href="/assets/portfolio/eixo-atlantico-matosinhos.webp" target="_blank" rel="noopener"><img src="/assets/portfolio/eixo-atlantico-matosinhos-800.webp" srcset="/assets/portfolio/eixo-atlantico-matosinhos-800.webp 800w, /assets/portfolio/eixo-atlantico-matosinhos.webp 2200w" sizes="(max-width: 860px) 92vw, 55vw" width="2200" height="1506" loading="lazy" decoding="async" alt="eixo atlántico: matosinhos"><span class="sr-only"> (full size, opens in a new tab)</span></a><figcaption>Matosinhos</figcaption></figure>
       </div>
-      <a class="work-next" href="/portfolio/travesy" data-page="portfolio/travesy"><span class="work-sub">next project</span><span class="work-next-name">travesy <span aria-hidden="true">&rarr;</span></span></a>
+      <a class="work-next" href="/portfolio/travesy" data-page="portfolio/travesy"><span class="work-sub">next project</span><span class="work-next-name">travesy&nbsp;<svg class="arrow" aria-hidden="true" focusable="false"><use href="#arrow"/></svg></span></a>
     </section>
 
     <section class="page work-page" id="portfolio/travesy" aria-label="travesy">
-      <a class="work-back" href="/portfolio" data-page="portfolio"><span aria-hidden="true">&larr;</span> all projects</a>
+      <a class="work-back" href="/portfolio" data-page="portfolio"><svg class="arrow arrow-back" aria-hidden="true" focusable="false"><use href="#arrow"/></svg> all projects</a>
       <h1 class="cv-name">travesy</h1>
       <div class="work-intro">
         <dl class="work-meta"><div><dt>type</dt><dd>Studio project</dd></div><div><dt>place</dt><dd>El Pardo, Madrid</dd></div><div><dt>year</dt><dd>2017</dd></div><div><dt>professors</dt><dd>Juan Carlos Arnuncio and Emilio Pemjean</dd></div></dl>
@@ -1369,11 +1374,11 @@
       <div class="work-figures">
         <figure class="work-figure"><a href="/assets/portfolio/travesy-axonometric.webp" target="_blank" rel="noopener"><img src="/assets/portfolio/travesy-axonometric-800.webp" srcset="/assets/portfolio/travesy-axonometric-800.webp 800w, /assets/portfolio/travesy-axonometric.webp 1600w" sizes="(max-width: 860px) 92vw, 55vw" width="1600" height="2436" loading="lazy" decoding="async" alt="travesy: axonometric"><span class="sr-only"> (full size, opens in a new tab)</span></a><figcaption>Axonometric</figcaption></figure>
       </div>
-      <a class="work-next" href="/portfolio/glasshouse" data-page="portfolio/glasshouse"><span class="work-sub">next project</span><span class="work-next-name">glasshouse <span aria-hidden="true">&rarr;</span></span></a>
+      <a class="work-next" href="/portfolio/glasshouse" data-page="portfolio/glasshouse"><span class="work-sub">next project</span><span class="work-next-name">glasshouse&nbsp;<svg class="arrow" aria-hidden="true" focusable="false"><use href="#arrow"/></svg></span></a>
     </section>
 
     <section class="page work-page" id="portfolio/glasshouse" aria-label="glasshouse">
-      <a class="work-back" href="/portfolio" data-page="portfolio"><span aria-hidden="true">&larr;</span> all projects</a>
+      <a class="work-back" href="/portfolio" data-page="portfolio"><svg class="arrow arrow-back" aria-hidden="true" focusable="false"><use href="#arrow"/></svg> all projects</a>
       <h1 class="cv-name">glasshouse</h1>
       <div class="work-intro">
         <dl class="work-meta"><div><dt>type</dt><dd>Studio project</dd></div><div><dt>place</dt><dd>Madrid</dd></div><div><dt>year</dt><dd>2018</dd></div><div><dt>professor</dt><dd>Juan Coll-Barreu</dd></div></dl>
@@ -1382,7 +1387,7 @@
       <div class="work-figures">
         <figure class="work-figure"><a href="/assets/portfolio/glasshouse-models.webp" target="_blank" rel="noopener"><img src="/assets/portfolio/glasshouse-models-800.webp" srcset="/assets/portfolio/glasshouse-models-800.webp 800w, /assets/portfolio/glasshouse-models.webp 1800w" sizes="(max-width: 860px) 92vw, 55vw" width="1800" height="1796" loading="lazy" decoding="async" alt="glasshouse: glasshouse models"><span class="sr-only"> (full size, opens in a new tab)</span></a><figcaption>Glasshouse models</figcaption></figure>
       </div>
-      <a class="work-next" href="/portfolio/super-man" data-page="portfolio/super-man"><span class="work-sub">next project</span><span class="work-next-name">super m.a.n. <span aria-hidden="true">&rarr;</span></span></a>
+      <a class="work-next" href="/portfolio/super-man" data-page="portfolio/super-man"><span class="work-sub">next project</span><span class="work-next-name">super m.a.n.&nbsp;<svg class="arrow" aria-hidden="true" focusable="false"><use href="#arrow"/></svg></span></a>
     </section>
 
     <section class="page" id="computation" aria-label="Computation">
@@ -1740,7 +1745,7 @@
         <canvas id="play-canvas" tabindex="0" role="img" aria-label="Interactive drawing. Use the arrow keys or the pointer to play."></canvas>
         <button class="play-switch play-switch-prev" type="button" onclick="prevToy(event)">
           <span class="sr-only">Previous toy: </span>
-          <svg aria-hidden="true" focusable="false" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+          <svg class="arrow arrow-back" aria-hidden="true" focusable="false"><use href="#arrow"/></svg>
           <span class="play-switch-label-prev"></span>
         </button>
         <div class="play-info">
@@ -1750,7 +1755,7 @@
         <button class="play-switch play-switch-next" type="button" onclick="nextToy(event)">
           <span class="sr-only">Next toy: </span>
           <span class="play-switch-label-next"></span>
-          <svg aria-hidden="true" focusable="false" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+          <svg class="arrow" aria-hidden="true" focusable="false"><use href="#arrow"/></svg>
         </button>
       </div>
     </section>

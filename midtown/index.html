@@ -40,6 +40,9 @@
     .logo:hover { transform: scale(0.92); }
     /* Same size and place as the logo on the rest of the site */
     .logo svg { width: clamp(54px, 5vw, 90px); height: clamp(54px, 5vw, 90px); fill: currentColor; display: block; }
+    /* Arrow: the arms of the k. Centred on the lowercase letters (x-height 0.524em) */
+    .arrow { width: 0.617em; height: 0.64em; vertical-align: baseline; transform: translateY(0.058em); }
+    .arrow-back { transform: translateY(0.058em) scaleX(-1); }
     .back { margin-left: auto; letter-spacing: 0.04em; font-size: 0.9rem; padding: 10px 0; }
 
     #stage { position: relative; overflow: hidden; }
@@ -79,7 +82,7 @@
     .none { background: var(--fg); }
     #card { position: absolute; left: 12px; right: 12px; bottom: 12px; }
     #card button { display: flex; align-items: center; gap: 12px; width: 100%; max-width: 420px; padding: 10px 14px; text-align: left; background: var(--bg); border: 1px solid var(--fg); font: inherit; font-size: 0.92rem; line-height: 1.35; color: var(--fg); cursor: pointer; }
-    #card button span:last-child { margin-left: auto; font-size: 1.2rem; }
+    #card .arrow { margin-left: auto; flex: none; font-size: 1.2rem; }
     #card b, #tip b { font-weight: 500; }
     #note { position: absolute; left: clamp(16px, 2.5vw, 32px); top: 96px; font-size: 0.9rem; background: var(--bg); padding: 2px 6px; }
     .big { display: grid; grid-template-columns: 1fr 1.25fr; gap: 16px; margin-top: 22px; font-size: 0.88rem; line-height: 1.4; }
@@ -126,9 +129,10 @@
   </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><symbol id="arrow" viewBox="0.4 0.4 10.8 11.2"><path d="M1 1.4 9 6 1 10.6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-miterlimit="9"/></symbol></svg>
 <header>
   <a class="logo" href="/" aria-label="kempff/seleme, home"><svg viewBox="0 0 566.9 566.9" aria-hidden="true"><polygon points="311.8,332.4 311.8,460.5 255.1,460.5 255.1,106.1 311.8,106.1 311.8,234.2 422.7,170.2 451.1,219.3 340.2,283.3 451.1,347.3 422.7,396.4"/><rect x="141.7" y="254.9" width="56.7" height="56.7"/></svg></a>
-  <a class="back" href="/portfolio/scoring-the-sky"><span aria-hidden="true">&larr;</span> scoring the sky</a>
+  <a class="back" href="/portfolio/scoring-the-sky"><svg class="arrow arrow-back" aria-hidden="true" focusable="false"><use href="#arrow"/></svg> scoring the sky</a>
 </header>
 <main id="stage">
   <div id="tags" aria-hidden="true"></div>
@@ -143,9 +147,9 @@
   <h1 id="name">midtown envelopes</h1>
   <p id="intro"></p>
   <div id="areas" hidden><select id="area" aria-label="Area"></select></div>
-  <form id="seek" class="seek" role="search"><input id="q" type="search" autocomplete="off" enterkeyhint="search" placeholder="Find an address" aria-label="Find an address"><button aria-label="Open the first match">&rarr;</button></form>
+  <form id="seek" class="seek" role="search"><input id="q" type="search" autocomplete="off" enterkeyhint="search" placeholder="Find an address" aria-label="Find an address"><button aria-label="Open the first match"><svg class="arrow" aria-hidden="true" focusable="false"><use href="#arrow"/></svg></button></form>
   <div id="found"></div>
-  <button id="back" type="button" hidden>&larr; all lots</button>
+  <button id="back" type="button" hidden><svg class="arrow arrow-back" aria-hidden="true" focusable="false"><use href="#arrow"/></svg> all lots</button>
   <div id="one" hidden></div>
   <p id="hint" class="quiet" style="margin-top:10px"><span class="mouse">Click a lot to open it. Drag to turn, right-drag to move, scroll to zoom.</span><span class="touch">Tap a lot to see it. Drag to move, use two fingers to zoom and turn.</span></p>
   <h2>show</h2>
@@ -165,6 +169,6 @@
   <p class="study">This is a study, not zoning advice. The coded rules have not been reviewed line by line yet. The search keeps inside the legal envelope and leaves the lowest five floors as they are, but it does not check tower, core or structure rules.</p>
   <div id="care"></div>
 </aside>
-<script type="module" src="viewer.js?v=4" onerror="document.getElementById('wait').textContent='couldn\u2019t load the model \u00b7 check your connection and reload'"></script>
+<script type="module" src="viewer.js?v=5" onerror="document.getElementById('wait').textContent='couldn\u2019t load the model \u00b7 check your connection and reload'"></script>
 </body>
 </html>

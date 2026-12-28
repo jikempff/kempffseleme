@@ -350,6 +350,10 @@
     .work-chart text { font: 400 20px 'Sohne', Helvetica, Arial, sans-serif; fill: #0a0a0a; }
     .work-card:hover img { transform: scale(1.03); }
     .work-name { display: block; font-weight: 500; line-height: 1.35; }
+    /* Arrow: the arms of the k. Centred on the lowercase letters (x-height 0.524em) */
+    .arrow { width: 0.617em; height: 0.64em; vertical-align: baseline; transform: translateY(0.058em); }
+    .arrow-back { transform: translateY(0.058em) scaleX(-1); }
+    .work-next .arrow { margin-left: 0.1em; }
     .work-sub { display: block; font-size: clamp(0.72rem, 0.85vw, 1rem); letter-spacing: 0.04em; color: var(--muted); }
     .work-back { display: inline-block; color: var(--fg); text-decoration: none; font-size: clamp(0.8rem, 0.95vw, 1.05rem); letter-spacing: 0.04em; margin-bottom: clamp(16px, 2vw, 28px); padding: 4px 0; }
     .work-back:hover, .work-next:hover .work-next-name { color: var(--muted); }
@@ -633,7 +637,7 @@
     .play-switch-next { right: calc(env(safe-area-inset-right, 0px) + 20px); }
     .play-switch-prev { left: calc(env(safe-area-inset-left, 0px) + 20px); }
     .play-switch:hover { background: var(--soft); transform: translateY(-2px); }
-    .play-switch svg { stroke: var(--bg); }
+    .play-switch .arrow { width: 0.87em; height: 0.9em; translate: 0 -0.058em; }
 
     .play-info {
       position: absolute;
@@ -1017,6 +1021,7 @@
   <script type="application/ld+json">{"@context": "https://schema.org", "@type": "CreativeWork", "name": "uru-uru", "url": "https://kempffsele.me/es/portfolio/uru-uru", "description": "Proyecto de taller, Chipaya, Bolivia, 2019. Un centro de culto, a modo de iglesia, para la comunidad uru-chipaya cerca de Oruro, Bolivia, donde vive actualmente esta civilización milenaria.", "inLanguage": "es", "image": "https://kempffsele.me/assets/share/uru-uru.jpg", "isPartOf": {"@type": "WebSite", "name": "kempff/seleme", "url": "https://kempffsele.me/"}, "dateCreated": "2019"}</script>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><symbol id="arrow" viewBox="0.4 0.4 10.8 11.2"><path d="M1 1.4 9 6 1 10.6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-miterlimit="9"/></symbol></svg>
 <div class="shell">
 
   <a class="skip-link" href="#main">Saltar al contenido</a>
@@ -1091,7 +1096,7 @@
   <main class="content" id="main" tabindex="-1">
 
     <section class="page active work-page" id="portfolio/uru-uru" aria-label="uru-uru">
-      <a class="work-back" href="/es/portfolio" data-page="portfolio"><span aria-hidden="true">&larr;</span> todos los proyectos</a>
+      <a class="work-back" href="/es/portfolio" data-page="portfolio"><svg class="arrow arrow-back" aria-hidden="true" focusable="false"><use href="#arrow"/></svg> todos los proyectos</a>
       <h1 class="cv-name">uru-uru</h1>
       <div class="work-intro">
         <dl class="work-meta"><div><dt>tipo</dt><dd>Proyecto de taller</dd></div><div><dt>lugar</dt><dd>Chipaya, Bolivia</dd></div><div><dt>año</dt><dd>2019</dd></div><div><dt>docentes</dt><dd>Victoria Acebo y Paula Montoya</dd></div></dl>
@@ -1100,7 +1105,7 @@
       <div class="work-figures">
         <figure class="work-figure"><a href="/assets/portfolio/uru-uru-drawings.webp" target="_blank" rel="noopener"><img src="/assets/portfolio/uru-uru-drawings-800.webp" srcset="/assets/portfolio/uru-uru-drawings-800.webp 800w, /assets/portfolio/uru-uru-drawings.webp 2000w" sizes="(max-width: 860px) 92vw, 55vw" width="2000" height="2043" loading="lazy" decoding="async" alt="uru-uru: planta, planta de cubierta y perspectiva explotada"><span class="sr-only"> (tamaño completo, se abre en una pestaña nueva)</span></a><figcaption>Planta, planta de cubierta y perspectiva explotada</figcaption></figure>
       </div>
-      <a class="work-next" href="/es/portfolio/eixo-atlantico" data-page="portfolio/eixo-atlantico"><span class="work-sub">siguiente proyecto</span><span class="work-next-name">eixo atlántico <span aria-hidden="true">&rarr;</span></span></a>
+      <a class="work-next" href="/es/portfolio/eixo-atlantico" data-page="portfolio/eixo-atlantico"><span class="work-sub">siguiente proyecto</span><span class="work-next-name">eixo atlántico&nbsp;<svg class="arrow" aria-hidden="true" focusable="false"><use href="#arrow"/></svg></span></a>
     </section>
 
   </main>

@@ -298,13 +298,13 @@ async function go(id,push){
   if(push)history.pushState(null,'','#'+A.id+(d?'/'+d.id:''));
   if(d&&d.s<2&&!d.sl){$('note').textContent='loading\u2026';$('note').hidden=false;
     try{const j=(await file(A.id,'d'+d.f))[d.id];d.sl=j.sl.map(s=>[s[0],s[1],s[2],polys(s[3])]);d.st=j.st;d.obs=d.st.length?observers(d.lot,d.st,5*(A.unit==='m'?FT:1)):null}
-    catch(e){if(me===asked)$('note').textContent='couldn\u2019t load this lot \u00b7 check your connection and try again';return}
+    catch(e){if(me===asked)$('note').textContent='Couldn\u2019t load this lot. Check your connection and try again.';return}
     if(me!==asked)return}
   $('note').hidden=true;cur=d;alt=null;hunt++;choose(null);$('q').value='';$('found').innerHTML='';
   O.touches.ONE=cur?THREE.TOUCH.ROTATE:THREE.TOUCH.PAN;O.touches.TWO=cur?THREE.TOUCH.DOLLY_PAN:THREE.TOUCH.DOLLY_ROTATE;O.screenSpacePanning=!!cur;
   el.setAttribute('aria-label',cur?`3D model of ${cur.name}. Drag or use the arrow keys to turn it, plus and minus to zoom.`:`3D map of ${num(L.length)} lots in ${A.name}. Use the search box to open one with the keyboard.`);
   $('hint').hidden=!!cur;
-  document.title=`${cur?cur.name+' · ':''}${A.name.toLowerCase()} envelopes · kempff/seleme`;
+  document.title=`${cur?cur.name+', ':''}${A.name.toLowerCase()} envelopes – kempff/seleme`;
   cut=1e4;panel();if(cur?.sl)range(true);build();look('Axo');if(push&&cur)$('back').focus({preventScroll:true})}
 async function open(id,lot){
   A=AREAS.find(a=>a.id===id)||AREAS[0];B=null;cur=null;metric=A.unit==='m';$('l-m').checked=false;$('unit').textContent=A.unit==='m'?'Feet instead of metres':'Metres instead of feet';
@@ -315,7 +315,7 @@ async function open(id,lot){
   $('intro').textContent=`What zoning allows on ${num(L.length)} lots in ${A.name}, ${A.city}, against what stands there today.`;
   await go(lot);
   const me=A;file(A.id,'buildings').then(j=>{if(!j.ready){j.buildings=j.buildings.map(([h,on,p])=>{p=polys(p);return{h,on,p,c:p[0]?p[0][0][0]:[1e9,1e9]}});j.lots=j.lots.map(polys).filter(p=>p.length);j.ready=true}
-    if(A!==me)return;B=j;panel();build();if(cur&&cam===ortho&&ortho.zoom===1)look(view)}).catch(()=>{$('note').textContent='couldn\u2019t load today\u2019s buildings \u00b7 reload to try again';$('note').hidden=false})}
+    if(A!==me)return;B=j;panel();build();if(cur&&cam===ortho&&ortho.zoom===1)look(view)}).catch(()=>{$('note').textContent='Couldn\u2019t load today\u2019s buildings. Reload to try again.';$('note').hidden=false})}
 const route=()=>{const [a,l]=location.hash.slice(1).split('/');return A&&(a===A.id||!a)?go(l):open(a,l)};
 addEventListener('popstate',route);
 $('back').onclick=()=>go(null,true);
@@ -353,4 +353,4 @@ el.addEventListener('keydown',e=>{
   e.preventDefault();O.update();draw()});
 
 load('index.json').then(async j=>{AREAS=j;$('area').innerHTML=j.map(a=>`<option value="${a.id}">${esc(a.name)}, ${esc(a.city)}</option>`).join('');$('areas').hidden=j.length<2;size();await route();$('wait').remove()})
-  .catch(e=>{console.error(e);if($('wait'))$('wait').textContent='couldn\u2019t load the lots \u00b7 check your connection and reload'});
+  .catch(e=>{console.error(e);if($('wait'))$('wait').textContent='Couldn\u2019t load the lots. Check your connection and reload.'});

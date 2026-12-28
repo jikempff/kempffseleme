@@ -1928,7 +1928,7 @@
     pane.classList.toggle('play-active', id === 'play');
     document.querySelector('.shell').classList.toggle('play-mode', id === 'play');
     document.querySelector('.shell').classList.toggle('home-mode', id === 'home');
-    document.title = pageTitles[id] ? pageTitles[id] + ' · ' + siteTitle : siteTitle;
+    document.title = pageTitles[id] ? pageTitles[id] + ' – ' + siteTitle : siteTitle;
     var canon = document.querySelector('link[rel="canonical"]');
     if (canon) canon.href = 'https://kempffsele.me' + urlOf(id);
     document.querySelectorAll('[data-lang]').forEach(a => {
@@ -2075,6 +2075,6 @@
     });
   })();
 </script>
-<script type="module" src="/play.js?v=42" onerror="var t=document.getElementById('play-title');if(t)t.textContent=words.noToys;"></script>
+<script type="module" src="/play.js?v=43" onerror="var t=document.getElementById('play-title');if(t)t.textContent=words.noToys;"></script>
 </body>
 </html>

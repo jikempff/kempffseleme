@@ -139,8 +139,8 @@ def build(index, folder, say):
         text = summary(section, say) if work else say(TEXT[pid])
         e = lambda s: html.escape(s, quote=True)
         page = index[:first] + section.replace('class="page', 'class="page active', 1) + index[last:]
-        page = swap(page, '<title>kempff/seleme</title>', f'<title>{e(title)} · {NAME}</title>')
-        page = page.replace(f'content="{base}"', f'content="{e(text)}"').replace(f'content="{head_title}"', f'content="{e(title)} · {NAME}"')
+        page = swap(page, '<title>kempff/seleme</title>', f'<title>{e(title)} – {NAME}</title>')
+        page = page.replace(f'content="{base}"', f'content="{e(text)}"').replace(f'content="{head_title}"', f'content="{e(title)} – {NAME}"')
         page = swap(page, f'<link rel="canonical" href="{base_url}">', f'<link rel="canonical" href="{base_url}{pid}">')
         page = swap(page, f'<meta property="og:url" content="{base_url}">', f'<meta property="og:url" content="{base_url}{pid}">')
         page = re.sub(rf'(<link rel="alternate" hreflang="[^"]+" href="{SITE}(?:es/)?)"', rf'\g<1>{pid}"', page)

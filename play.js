@@ -90,7 +90,7 @@ function openPlay() {
       setPlayState('error', say('this toy box needs WebGL, which isn\u2019t available here', 'estos juegos necesitan WebGL, que no está disponible aquí'));
     }
   }, function() {
-    setPlayState('error', say('couldn\u2019t load the toys \u00b7 check your connection and reopen play', 'no se han podido cargar los juegos \u00b7 comprueba la conexión y vuelve a abrir juegos'));
+    setPlayState('error', say('couldn\u2019t load the toys. check your connection and reopen play', 'no se han podido cargar los juegos. comprueba la conexión y vuelve a abrir juegos'));
   });
 }
 var toys = [];
@@ -280,31 +280,31 @@ function setCamFrustum(cam, baseFrustum, aspect, mode) {
 
 var toyNames = ES ? ['gridshell', 'ladrillos', 'sombras', 'ola', 'malla', 'sistema-l', 'enjambre', 'pila', 'isovista', 'voronoi', 'vida', 'sección'] : ['gridshell', 'bricks', 'shadows', 'wave', 'mesh', 'l-system', 'swarm', 'stack', 'isovist', 'voronoi', 'life', 'section'];
 var toyInstructions = ES ? [
-  'mueve el cursor para dar forma a la gridshell · doble clic para cambiar los apoyos',
+  'mueve el cursor para dar forma a la gridshell, doble clic para cambiar los apoyos',
   'mueve el cursor para girar los ladrillos',
-  'eje x: acimut del sol · eje y: altura solar',
+  'eje x: acimut del sol; eje y: altura solar',
   'mueve el cursor para crear olas',
   'arrastra el control para ajustar la carga',
   'haz clic para que crezca el árbol',
   'mueve el cursor para atraer al enjambre',
   'haz clic o pulsa espacio para colocar la losa',
-  'mueve el cursor para mirar alrededor · haz clic para otra planta',
-  'haz clic para añadir una célula · las células buscan el equilibrio',
-  'arrastra para dibujar · doble clic para reiniciar',
-  'mueve el cursor para situar el sol y el corte · haz clic para separar las plantas'
+  'mueve el cursor para mirar alrededor, haz clic para otra planta',
+  'haz clic para añadir una célula, y las células buscan el equilibrio',
+  'arrastra para dibujar, doble clic para reiniciar',
+  'mueve el cursor para situar el sol y el corte, haz clic para separar las plantas'
 ] : [
-  'move to shape the shell · double-click for new supports',
+  'move to shape the shell, double-click for new supports',
   'move cursor to rotate bricks',
-  'x-axis: sun azimuth · y-axis: solar altitude',
+  'x-axis: sun azimuth; y-axis: solar altitude',
   'move cursor to create waves',
   'drag slider to adjust load',
   'click to grow tree',
   'move cursor to attract swarm',
   'click or press space to place the slab',
-  'move to look around · click for a new plan',
-  'click to add a cell · cells relax toward balance',
-  'drag to draw · double-click to reset',
-  'move to set the sun and the cut · click to explode'
+  'move to look around, click for a new plan',
+  'click to add a cell, and the cells relax toward balance',
+  'drag to draw, double-click to reset',
+  'move to set the sun and the cut, click to explode'
 ];
 
 // Remove the running toy's listeners and geometry. Also called when leaving the
@@ -1284,9 +1284,9 @@ function createStack() {
   }
 
   function updateText() {
-    var bestTxt = best ? say(' · best ', ' · récord ') + best : '';
-    if (over) setInstructions(say('height ', 'altura ') + score + bestTxt + say(' · click to build again', ' · haz clic para volver a construir'));
-    else setInstructions(say('height ', 'altura ') + score + bestTxt + say(' · click or space to drop the slab', ' · haz clic o pulsa espacio para soltar la losa'));
+    var bestTxt = best ? say(', best ', ', récord ') + best : '';
+    if (over) setInstructions(say('height ', 'altura ') + score + bestTxt + say('. click to build again', '. haz clic para volver a construir'));
+    else setInstructions(say('height ', 'altura ') + score + bestTxt + say('. click or space to drop the slab', '. haz clic o pulsa espacio para soltar la losa'));
   }
 
   function place() {
@@ -1649,7 +1649,7 @@ function createIsovist() {
       lastText = now;
       // One module is 1.2 m
       var m2 = Math.abs(area) / 2 / (M * M) * 1.44;
-      setInstructions(say('visible area ', 'área visible ') + Math.round(m2) + say(' m² · move to look around · click for a new plan', ' m² · mueve el cursor para mirar alrededor · haz clic para otra planta'));
+      setInstructions(say('visible area ', 'área visible ') + Math.round(m2) + say(' m². move to look around, click for a new plan', ' m². mueve el cursor para mirar alrededor, haz clic para otra planta'));
     }
 
     setCamFrustum(cam, frustum, a2, 'fill');
@@ -1930,7 +1930,7 @@ function createLife() {
     var live = draw();
     if (now - lastText > 250) {
       lastText = now;
-      setInstructions(say('generation ', 'generación ') + generation + ' · ' + live + say(' cells · drag to draw · double-click to reset', ' células · arrastra para dibujar · doble clic para reiniciar'));
+      setInstructions(say('generation ', 'generación ') + generation + ', ' + live + say(' cells. drag to draw, double-click to reset', ' células. arrastra para dibujar, doble clic para reiniciar'));
     }
     footprintCam(cam, frustum, GRID_EXTENT, 60);
     resize();
@@ -2229,7 +2229,7 @@ function createSection() {
       lastText = now;
       var hours = 7 + (px + 1) / 2 * 12;
       var cutTxt = cutY > (TOP + spread) * K ? say('no cut', 'sin corte') : say('cut at +', 'corte a +') + say((cutY / K / FLOOR_H * 3.4).toFixed(1), (cutY / K / FLOOR_H * 3.4).toFixed(1).replace('.', ',')) + ' m';
-      setInstructions(say('sun ', 'sol ') + Math.floor(hours) + ':' + String(Math.floor((hours % 1) * 60)).padStart(2, '0') + ' · ' + cutTxt + (isCoarse() ? say(' · drag to change', ' · arrastra para cambiar') : '') + say(' · click to explode · double-click for a new building', ' · haz clic para separar las plantas · doble clic para otro edificio'));
+      setInstructions(say('sun ', 'sol ') + Math.floor(hours) + ':' + String(Math.floor((hours % 1) * 60)).padStart(2, '0') + ', ' + cutTxt + '. ' + (isCoarse() ? say('drag to change, ', 'arrastra para cambiar, ') : '') + say('click to explode, double-click for a new building', 'haz clic para separar las plantas, doble clic para otro edificio'));
     }
 
     footprintCam(cam, frustum, GRID_EXTENT * 1.12, TOP * K + spread * K * 0.5);

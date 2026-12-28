@@ -350,6 +350,9 @@
     .work-chart text { font: 400 20px 'Sohne', Helvetica, Arial, sans-serif; fill: #0a0a0a; }
     .work-card:hover img { transform: scale(1.03); }
     .work-name { display: block; font-weight: 500; line-height: 1.35; }
+    /* Place on the left, year on the right edge of the picture */
+    .work-sub.work-facts { display: flex; justify-content: space-between; gap: 1.2em; }
+    .work-facts span:last-child { white-space: nowrap; }
     /* Arrow: the arms of the k. Centred on the lowercase letters (x-height 0.524em) */
     .arrow { width: 0.617em; height: 0.64em; vertical-align: baseline; transform: translateY(0.058em); }
     .arrow-back { transform: translateY(0.058em) scaleX(-1); }

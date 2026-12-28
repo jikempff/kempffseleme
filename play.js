@@ -87,10 +87,10 @@ function openPlay() {
       setPlayState('ready');
     } catch (err) {
       renderer = null;
-      setPlayState('error', say('this toy box needs WebGL, which isn\u2019t available here', 'estos juguetes necesitan WebGL, que no está disponible aquí'));
+      setPlayState('error', say('this toy box needs WebGL, which isn\u2019t available here', 'estos juegos necesitan WebGL, que no está disponible aquí'));
     }
   }, function() {
-    setPlayState('error', say('couldn\u2019t load the toys \u00b7 check your connection and reopen play', 'no se han podido cargar los juguetes \u00b7 comprueba la conexión y vuelve a abrir jugar'));
+    setPlayState('error', say('couldn\u2019t load the toys \u00b7 check your connection and reopen play', 'no se han podido cargar los juegos \u00b7 comprueba la conexión y vuelve a abrir juegos'));
   });
 }
 var toys = [];

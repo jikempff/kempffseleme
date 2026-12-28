@@ -33,12 +33,13 @@
     html, body { height: 100%; }
     body { background: var(--bg); color: var(--fg); font-family: 'Sohne', 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 16px; line-height: 1.5; font-variant-numeric: tabular-nums;
       display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) clamp(340px, 28vw, 460px); }
-    header { grid-column: 1 / -1; display: flex; align-items: center; gap: 14px; padding: 10px clamp(16px, 2.5vw, 32px); }
+    header { grid-column: 1 / -1; display: flex; align-items: center; gap: 14px; padding: clamp(24px, 3vw, 36px) clamp(16px, 2.5vw, 32px) 12px clamp(24px, 3vw, 40px); }
     header a { color: var(--fg); text-decoration: none; transition: color 0.2s ease; }
     header a:hover { color: var(--muted); }
-    .logo { line-height: 0; padding: 4px 0; transition: transform 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94); }
+    .logo { line-height: 0; transition: transform 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94); }
     .logo:hover { transform: scale(0.92); }
-    .logo svg { width: 48px; height: 48px; fill: currentColor; display: block; }
+    /* Same size and place as the logo on the rest of the site */
+    .logo svg { width: clamp(54px, 5vw, 90px); height: clamp(54px, 5vw, 90px); fill: currentColor; display: block; }
     .back { margin-left: auto; letter-spacing: 0.04em; font-size: 0.9rem; padding: 10px 0; }
 
     #stage { position: relative; overflow: hidden; }
@@ -118,6 +119,9 @@
       aside { overflow: visible; padding-top: 24px; }
     }
     @media (max-width: 860px) and (orientation: landscape) { #stage { height: 60svh; min-height: 220px; } }
+    @media (max-width: 860px) { header { padding: 28px 28px 12px; } }
+    @media (max-height: 720px) and (min-width: 541px) { header { padding-top: 2dvh; padding-bottom: 6px; } .logo svg { width: 9dvh; height: 9dvh; } }
+    @media (max-width: 540px) { header { padding: 16px 16px 12px 12px; } }
     @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
   </style>
 </head>

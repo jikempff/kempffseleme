@@ -9,8 +9,10 @@ import { Loft } from './loft.js';
 import { readMeshFile } from './loaders.js';
 import { drawLathPlot, drawUnroll } from './plots.js';
 import { SHAPES, GROUPS, CLASSES, symbolSVG } from './shapes.js';
-import { meshToOBJ, curvesToOBJ, unrollToSVG, save } from './export.js';
+import { meshToOBJ, curvesToOBJ, curvesToDXF, patternsToSVG, pictureWithLegend, save } from './export.js';
 import { CONTROLS, EXAMPLES, encodeDesign, decodeDesign, setControl } from './design.js';
+import { History } from './history.js';
+import { radioGroups, listbox, modelKeys } from './a11y.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -65,13 +67,16 @@ const S = {
   lath: null, selected: null, lathUtil: null,
   frame: null, aag: null, kin: null, kit: null, panels: null, pieces: null, kinTimer: null, drive: 'flatten', picked: [], picking: false,
   busy: 0, gen: 0, loading: false, layout: 3,
+  history: new History(), fitted: null, cameraHome: null, addressDue: false,
+  show: 'net', // what the model shows: the net or one of the results (showResult)
+  era: 0, solved: {}, took: {}, liveMs: 1500, // the settings each result was solved with, how long that took, and what still counts as immediate (refresh)
 };
 
 function busy(on, text) {
   S.busy += on ? 1 : -1;
   $('busy').classList.toggle('hidden', S.busy <= 0);
   if (text) { S.busyText = text; $('busy-text').textContent = text; }
-  if (S.busy <= 0) updateExports();
+  if (S.busy <= 0) { updateExports(); describeModel(); }
 }
 // percent done of the running solve (the kernel's progress reports): "moving the mechanism… · pressing flat 42 %"
 // — Nielsen's 10-second limit asks for a percent-done indicator and a way to interrupt (the stop button beside it)
@@ -104,16 +109,16 @@ function shapeCard(key, big = false) {
 
 function buildShapeUI() {
   const cur = $('shape-current'), list = $('shape-list');
-  list.innerHTML = GROUPS.map((g) => `<div class="sgroup"><h3>${g.title}${g.sub ? `<small>${g.sub}</small>` : ''}</h3>` +
+  list.innerHTML = GROUPS.map((g) => `<div class="sgroup" role="group" aria-label="${g.title}"><h3 aria-hidden="true">${g.title}${g.sub ? `<small>${g.sub}</small>` : ''}</h3>` +
     g.keys.map((k) => `<button class="sitem" role="option" data-shape="${k}">${shapeCard(k)}</button>`).join('') + '</div>').join('');
-  const open = (on) => { list.classList.toggle('hidden', !on); cur.setAttribute('aria-expanded', on ? 'true' : 'false'); cur.classList.toggle('open', on); };
+  const open = listbox(cur, list);
   cur.addEventListener('click', () => open(list.classList.contains('hidden')));
   list.addEventListener('click', (e) => {
     const b = e.target.closest('[data-shape]'); if (!b) return;
     open(false);
     selectShape(b.dataset.shape);
   });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') open(false); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !list.classList.contains('hidden')) open(false); });
   $('res').addEventListener('input', (e) => { $('res').nextElementSibling.value = e.target.value; });
   $('res').addEventListener('change', (e) => { S.res = +e.target.value; loadShape(); });
   renderShapeParams();
@@ -135,14 +140,14 @@ function renderShapeParams() {
     S.params[i] = val;
     const row = document.createElement('div');
     row.className = 'row slider';
-    row.innerHTML = `<label>${name}</label><input type="range" min="${min}" max="${max}" step="${step}" value="${val}"><output>${val}</output>`;
+    row.innerHTML = `<label for="param-${i}">${name}</label><input id="param-${i}" type="range" min="${min}" max="${max}" step="${step}" value="${val}"><output>${val}</output>`;
     const inp = row.querySelector('input');
     inp.addEventListener('input', () => { row.querySelector('output').value = inp.value; S.params[i] = +inp.value; loadShape({ light: true }); });
     inp.addEventListener('change', () => { S.params[i] = +inp.value; loadShape(); });
     box.appendChild(row);
   });
   $('shape-current').innerHTML = shapeCard(S.shape, true) + '<span class="chev" aria-hidden="true">▾</span>';
-  document.querySelectorAll('#shape-list [data-shape]').forEach((b) => b.classList.toggle('on', b.dataset.shape === S.shape));
+  document.querySelectorAll('#shape-list [data-shape]').forEach((b) => { const on = b.dataset.shape === S.shape; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
   $('file-row').classList.toggle('hidden', S.shape !== 'file');
   $('res').closest('.row').classList.toggle('hidden', S.shape === 'file');
   $('shape-note').textContent = def.note;
@@ -196,23 +201,24 @@ async function applyShapeInner(gen, light) {
   const d = [0, 1, 2].map((k) => stats.max[k] - stats.min[k]);
   S.size = Math.hypot(...d) || 1;
   S.center = [0, 1, 2].map((k) => 0.5 * (stats.max[k] + stats.min[k]));
-  const fit = !light && !(S.shape === 'loft' && S.viewer.mesh);
+  // a new surface is framed; the same one keeps the view the visitor turned to while its size or resolution changes
+  const surface = S.shape === 'file' ? S.file : S.shape;
+  const fit = !light && (S.fitted !== surface || (S.shape !== 'loft' && !viewMoved()));
+  if (!light) S.fitted = surface;
   S.viewer.setMesh(S.vertices, S.triangles, { fit });
   if (S.shape === 'loft') S.viewer.setHandles(S.loft.flatControls(), 0.012 * S.size); else S.viewer.clearHandles();
   $('mesh-stats').innerHTML = `<b>${stats.vertices}</b> vertices · <b>${stats.faces}</b> triangles · avg edge <b>${fmt(stats.avgEdge)}</b> · border vertices <b>${stats.boundaryVertices}</b>` +
     (stats.welded ? ` · welded <b>${stats.welded}</b>` : '') + (stats.removedFaces ? ` · removed <b>${stats.removedFaces}</b> faces` : '') + ` · ${stats.ms} ms`;
   $('hud-shape').textContent = `${SHAPES[S.shape].name} · ${stats.vertices} v · size ${fmt(S.size, 2)}`;
-  S.curv = null; S.lath = null; S.selected = null; S.frame = null; S.netData = null; S.lathUtil = null; S.aag = null; S.picked = [];
-  clearPieces();
-  stopKinetics(true); S.viewer.clearOverlay('picked'); S.viewer.clearOverlay('supports'); S.viewer.clearOverlay('sweepAll');
+  S.curv = null; S.lath = null; S.selected = null; S.netData = null; S.lathUtil = null; S.aag = null; S.picked = [];
+  dropResults(); showPicked(); S.viewer.clearOverlay('sweepAll');
   S.viewer.clearCurves(); S.viewer.clearOverlay('ends'); S.viewer.clearOverlay('seed');
   $('lath-result').classList.add('hidden');
-  $('frame-stats').textContent = '';
   updateSpacingReadout();
   S.loading = false; // the mesh, size and stats are current from here on
   await applyMode();
   if (S.seed >= S.stats.vertices) S.seed = -1;
-  if (!light) { await updateSeedHandle(); S.cameraHome = S.viewer.getCamera(); }
+  if (!light) { await updateSeedHandle(); S.cameraHome = S.viewer.fittedCamera(); }
   if (!light && S.net !== 'none') await traceNet();
   if (light && S.net !== 'none') scheduleNet();
 }
@@ -309,7 +315,7 @@ async function applyMode() {
     if (stars.length) v.showPoints('umbStar', stars, 'famA', 14); else v.clearOverlay('umbStar');
   } else { v.clearOverlay('umb'); v.clearOverlay('umbLemon'); v.clearOverlay('umbStar'); }
   v.setWireframe($('wire').checked);
-  if (!S.kin && !S.aag) v.setMeshOpacity(surfaceOpacity());
+  applyOpacity();
   updateRecipe();
 }
 
@@ -360,13 +366,11 @@ function netOptions() {
 
 async function traceNet() {
   const v = S.viewer;
-  S.lath = null; S.selected = null; S.frame = null; S.lathUtil = null; S.aag = null;
-  stopKinetics(true); S.viewer.setMeshOpacity(surfaceOpacity()); showUtilLegend(false);
-  S.kit = null; $('kit-result').classList.add('hidden'); $('kitzip').classList.add('hidden');
-  clearPieces();
+  S.lath = null; S.selected = null; S.lathUtil = null; S.aag = null;
+  dropResults(); applyOpacity(); showUtilLegend(false);
   $('lath-result').classList.add('hidden');
-  $('frame-stats').textContent = ''; $('laths-stats').textContent = ''; $('aag-stats').classList.add('hidden');
-  v.clearOverlay('supports'); v.clearOverlay('deformed'); v.clearOverlay('sweepAll');
+  $('laths-stats').textContent = ''; $('aag-stats').classList.add('hidden');
+  v.clearOverlay('sweepAll');
   S.panels = null; v.clearOverlay('panels'); v.clearOverlay('panelsEdges'); $('panels-stats').classList.add('hidden');
   $('net-note').textContent = NET_NOTES[S.net];
   showComponent('gh-net', GH_NET[S.net]);
@@ -389,30 +393,13 @@ async function traceNet() {
     S.netData = d;
     const showG = !!d.web && $('diagonals').checked && d.g?.length > 0;
     await K('useDiagonals', showG);
-    drawNetCurves();
-    if ($('crossings').checked && d.crossings) v.showPoints('crossings', d.crossings.points, 'ink', 3.5); else v.clearOverlay('crossings');
+    showResult('net');
     // the guide's nodes (layout 4): every node carries a crossing of both families
     if (d.guideNodes?.length) v.showPoints('guide', d.guideNodes, 'ink', 5); else v.clearOverlay('guide');
     showEndMarkers();
     showAngleMap(); showIsoLabels();
     const closed = S.stats.boundaryVertices === 0;
-    let s = `A <b>${d.countA}</b>${d.countB ? ` · B <b>${d.countB}</b>` : ''} laths · length <b>${fmt(d.minLength, 2)} … ${fmt(d.maxLength, 2)}</b>` +
-      (d.resolvedSpacing ? ` · spacing <b>${fmt(d.resolvedSpacing, 3)}</b> (${fmt(d.resolvedSpacing * toMetres(), 2)} m)` : '') + ` · ${d.ms} ms`;
-    if (d.crossings) s += `\ncrossings <b>${d.crossings.count}</b> · angles <b>${fmt(d.crossings.minAngle, 1)}° … ${fmt(d.crossings.maxAngle, 1)}°</b> · T-junctions <b>${d.crossings.tJunctions}</b>`;
-    if (d.chebyshev) {
-      const c = d.chebyshev, lock = +$('lockangle').value;
-      const locked = lockedNodes(c, lock);
-      s += `\nshear angles <b>${fmt(c.minAngle, 1)}° … ${fmt(c.maxAngle, 1)}°</b> at ${c.nodeCount} nodes · <b>${locked}</b> locked (outside ${lock}° … ${180 - lock}°)` +
-        `\ncurvature read from the cells (Hazzidakis): ∬K dA = <b>${fmt(c.totalCurvature, 3)}</b> over ${c.cellCount} cells = ${fmt(100 * Math.abs(c.totalCurvature) / (2 * Math.PI), 1)} % of the 2π a single net can cover`;
-    }
-    if (d.curveLevels?.length) s += `\n${d.levelValues.length} levels <b>${fmt(d.levelValues[0], 3)} … ${fmt(d.levelValues[d.levelValues.length - 1], 3)}</b> · ${d.countA} curves`;
-    if (d.web) {
-      const w = d.web;
-      const sym = w.rotational ? 'surface of revolution (rotational AAG web)' : w.symmetry > 1 ? `${w.symmetry}-fold — one sector traced, the rest rotated (nodes repeat within ${fmt(w.symmetryError * toMetres() * 1000, 1)} mm)` : 'none used';
-      s += `\nweb: <b>${w.nodes}</b> nodes · <b>${w.quads}</b> quads · ${w.singular ? `singular seed with <b>${w.rays}</b> rays` : 'regular seed'} · symmetry: <b>${sym}</b>`;
-      s += `\ndiagonals: geodesic error ${fmt(w.diagonalError[0], 3)} (G) / ${fmt(w.diagonalError[1], 3)} — |kg|·spacing, 0 = geodesic`;
-    }
-    $('net-stats').innerHTML = s;
+    $('net-stats').innerHTML = netStats(d);
     $('spacing-count').textContent = `${d.countA + d.countB} laths`;
     const warns = [...d.warnings, ...(d.web?.notes || [])];
     $('net-warn').textContent = warns.join(' ');
@@ -442,8 +429,7 @@ async function runPanels(planarize) {
   const v = S.viewer;
   if (!$('panels').checked || panelsDisabled() || !S.netData) {
     S.panels = null; v.clearOverlay('panels'); v.clearOverlay('panelsEdges'); $('panels-stats').classList.add('hidden');
-    if (!S.lathUtil) showUtilLegend(false);
-    updateRecipe(); return;
+    netLegend(); updateRecipe(); return;
   }
   const gen = S.gen;
   await withBusy(planarize ? 'planarizing the panels…' : 'panels…', async () => {
@@ -455,7 +441,7 @@ async function runPanels(planarize) {
     const verts = r.planarized ? r.planarizedVertices : r.vertices;
     const pl = r.planarized ? r.planarizedPlanarity : r.planarity;
     v.showFaces('panels', verts, r.faces, pl.map((x) => utilizationColor(x / PANEL_RED)), 0.85);
-    showUtilLegend(true, `panel planarity · 1 = ${PANEL_RED} (visibly skew)`);
+    netLegend();
     const mm = (x) => fmt(x * toMetres() * 1000, 1);
     const n = r.faces.length;
     const kind = { asymptotic: 'asymptotic net — self-conjugate: the skewest panels a surface has', conjugate: 'curvature lines — a conjugate net: panels planar to second order', geodesicBoth: 'geodesic net — conjugate only by accident', chebyshev: 'Chebyshev net — conjugate only by accident' }[S.net] || '';
@@ -473,12 +459,31 @@ planarized (${r.planarizeIterations} iterations, ${r.fixedNodes ? `${r.fixedNode
   });
 }
 
-function traceNetStatsOnly() {
-  const d = S.netData; if (!d) return;
+/** The figures of a net; the ones in metres follow the span, the locked nodes the lock angle. */
+function netStats(d) {
+  let s = `A <b>${d.countA}</b>${d.countB ? ` · B <b>${d.countB}</b>` : ''} laths · length <b>${fmt(d.minLength, 2)} … ${fmt(d.maxLength, 2)}</b>` +
+    (d.resolvedSpacing ? ` · spacing <b>${fmt(d.resolvedSpacing, 3)}</b> (${fmt(d.resolvedSpacing * toMetres(), 2)} m)` : '') + ` · ${d.ms} ms`;
+  if (d.crossings) s += `\ncrossings <b>${d.crossings.count}</b> · angles <b>${fmt(d.crossings.minAngle, 1)}° … ${fmt(d.crossings.maxAngle, 1)}°</b> · T-junctions <b>${d.crossings.tJunctions}</b>`;
   if (d.chebyshev) {
-    const lock = +$('lockangle').value, locked = lockedNodes(d.chebyshev, lock);
-    $('net-stats').innerHTML = $('net-stats').innerHTML.replace(/at (\d+) nodes · <b>\d+<\/b> locked \(outside \d+° … \d+°\)/, `at $1 nodes · <b>${locked}</b> locked (outside ${lock}° … ${180 - lock}°)`);
+    const c = d.chebyshev, lock = +$('lockangle').value;
+    const locked = lockedNodes(c, lock);
+    s += `\nshear angles <b>${fmt(c.minAngle, 1)}° … ${fmt(c.maxAngle, 1)}°</b> at ${c.nodeCount} nodes · <b>${locked}</b> locked (outside ${lock}° … ${180 - lock}°)` +
+      `\ncurvature read from the cells (Hazzidakis): ∬K dA = <b>${fmt(c.totalCurvature, 3)}</b> over ${c.cellCount} cells = ${fmt(100 * Math.abs(c.totalCurvature) / (2 * Math.PI), 1)} % of the 2π a single net can cover`;
   }
+  if (d.curveLevels?.length) s += `\n${d.levelValues.length} levels <b>${fmt(d.levelValues[0], 3)} … ${fmt(d.levelValues[d.levelValues.length - 1], 3)}</b> · ${d.countA} curves`;
+  if (d.web) {
+    const w = d.web;
+    const sym = w.rotational ? 'surface of revolution (rotational AAG web)' : w.symmetry > 1 ? `${w.symmetry}-fold — one sector traced, the rest rotated (nodes repeat within ${fmt(w.symmetryError * toMetres() * 1000, 1)} mm)` : 'none used';
+    s += `\nweb: <b>${w.nodes}</b> nodes · <b>${w.quads}</b> quads · ${w.singular ? `singular seed with <b>${w.rays}</b> rays` : 'regular seed'} · symmetry: <b>${sym}</b>`;
+    s += `\ndiagonals: geodesic error ${fmt(w.diagonalError[0], 3)} (G) / ${fmt(w.diagonalError[1], 3)} — |kg|·spacing, 0 = geodesic`;
+  }
+  return s;
+}
+
+function traceNetStatsOnly() {
+  if (!S.netData) return;
+  $('net-stats').innerHTML = netStats(S.netData);
+  if (S.aag) $('aag-stats').innerHTML = aagStats(S.aag);
   if (S.lath && S.selected) analyseSelected();
 }
 
@@ -494,7 +499,146 @@ function drawNetCurves() {
   v.setCurves(f.a, f.b, { familyG: f.g });
   v.setFamilyVisible('A', $('famA').checked); v.setFamilyVisible('B', $('famB').checked); v.setFamilyVisible('G', $('famG').checked);
   $('famG-row').classList.toggle('hidden', !f.g.length);
-  if (S.lathUtil) colourLaths(S.lathUtil);
+  reselect();
+}
+
+/** The curves are new objects after every redraw: the selected lath is found again by its family and number. */
+function reselect() {
+  const old = S.selected; if (!old) return;
+  S.selected = S.viewer.curveObjects.find((o) => o.family === old.family && o.index === old.index) || null;
+  S.viewer.selectCurve(S.selected);
+  if (S.selected && S.selected.points !== old.points) analyseSelected(); // the same lath in another position
+}
+
+/** The colour bar of the net itself: the panels' if they are drawn, else the laths' strain if they are coloured by it. */
+function netLegend() {
+  if (S.panels) showUtilLegend(true, `panel planarity · 1 = ${PANEL_RED} (visibly skew)`);
+  else showUtilLegend(!!S.lathUtil && $('colorutil').checked, 'lath strain utilization · 1 = limit');
+}
+
+function showCrossings() {
+  const x = S.netData?.crossings;
+  if (x && $('crossings').checked) S.viewer.showPoints('crossings', x.points, 'ink', 3.5); else S.viewer.clearOverlay('crossings');
+}
+
+// ---------------------------------------------------------------------------
+// What the model shows: the net, or one result at a time. Every result is
+// drawn from here and takes the others off, so the colours on screen always
+// belong to the legend under them.
+// ---------------------------------------------------------------------------
+
+const RESULTS = { net: 'the net, with its lath colours and panels', pieces: 'the laths cut into pieces', structure: 'stress, supports and the deformed net', motion: 'the moving net at the chosen fold' };
+const NET_LAYERS = ['ends', 'guide', 'cells', 'panels', 'panelsEdges', 'sweepAll'];
+const RESULT_LAYERS = ['pieceA0', 'pieceA1', 'pieceB0', 'pieceB1', 'pieceG0', 'pieceG1', 'cuts', 'notches', 'supports', 'deformed', 'design'];
+
+const hasResult = (kind) => ({ net: !!S.netData, pieces: !!S.pieces, structure: !!S.frame, motion: !!S.kin })[kind];
+
+function showResult(kind) {
+  if (S.recording && !S.recording.done) return; // the clip keeps the motion it is recording
+  if (!hasResult(kind)) kind = 'net';
+  const v = S.viewer, was = S.show;
+  S.show = kind;
+  stopKinetics();
+  for (const t of RESULT_LAYERS) v.clearOverlay(t);
+  for (const t of NET_LAYERS) v.setOverlayVisible(t, kind === 'net');
+  $('clegend').classList.toggle('hidden', !(kind === 'net' && S.netData?.chebyshev && $('anglemap').checked));
+  if (kind === 'motion') {
+    // the deployment: the design as a dashed ghost in ink, aligned onto the deployed kit, so the eye reads the miss
+    if (S.kin.designA?.length) v.showPolylines('design', [...S.kin.designA, ...S.kin.designB], 'ink', 1.0, true);
+    showKinState(S.kinShown); drawKinPlot();
+  } else {
+    drawNetCurves(); applyOpacity();
+    if (kind === 'net') { showCrossings(); if (S.lathUtil && $('colorutil').checked) colourLaths(S.lathUtil); netLegend(); }
+    if (kind === 'pieces') { drawPieces(); showUtilLegend(false); }
+    if (kind === 'structure') {
+      v.showPoints('supports', S.frame.supportPoints, 'ink', 10);
+      colourLaths(S.frame.lathUtilization, `frame stress utilization · peak ${fmt(S.frame.maxUtilization, 2)} · 1 = allowable`);
+      showDeformed();
+    }
+  }
+  if (was !== kind) $('hud-hover').textContent = '';
+  showSwitch(); markOld(); updateExports();
+  if (S.busy <= 0) describeModel();
+}
+
+/** The switch over the model: there once a result is, with the ones that are computed. */
+function showSwitch() {
+  const kinds = Object.keys(RESULTS).filter(hasResult);
+  $('shown').classList.toggle('hidden', kinds.length < 2);
+  $('shown').querySelectorAll('button').forEach((b) => {
+    const on = b.dataset.show === S.show;
+    b.classList.toggle('hidden', !kinds.includes(b.dataset.show)); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+}
+
+/** Results belong to the laths they were computed on: when those change they go, from the panel and from the model. */
+function dropResults() {
+  stopKinetics();
+  S.era++; // a solve still under way on the old laths is discarded when it lands
+  S.pieces = null; S.frame = null; S.kin = null; S.kit = null; S.show = 'net'; S.took = {};
+  for (const id of ['pieces-result', 'kin-result', 'kit-result', 'kitzip']) $(id).classList.add('hidden');
+  $('frame-stats').textContent = '';
+  for (const t of RESULT_LAYERS) S.viewer.clearOverlay(t);
+  showSwitch(); markOld();
+}
+
+/** The surface recedes behind a moved net, and a little behind an optimised one, whose nodes sit a few mm off it. */
+function applyOpacity() {
+  const most = S.show === 'motion' && S.kinShown > 0 ? 0.18 : S.aag && S.show !== 'motion' ? 0.45 : 1;
+  S.viewer.setMeshOpacity(Math.min(most, surfaceOpacity()));
+}
+
+// ---------------------------------------------------------------------------
+// Results follow the settings they were solved with: the section, the span,
+// the loads. The one on the model, or the one whose own settings are touched,
+// is solved again at once when that is quick; any other says that it is old.
+// ---------------------------------------------------------------------------
+
+const SOLVES = {
+  pieces: { options: () => piecesOptions(), result: () => S.pieces, run: () => runPieces(true), button: 'piecesrun', figures: ['pieces-result'] },
+  structure: { options: () => frameOptions(), result: () => S.frame, run: () => runFrame(true), button: 'frame', figures: ['frame-stats'] },
+  motion: { options: () => kinOptions(), result: () => S.kin, run: () => runKinetics(true), button: 'kinrun', figures: ['kin-stats', 'kin-plot'] },
+  kit: { options: () => kitOptions(), result: () => S.kit, run: () => runKit(), button: 'kitrun', figures: ['kit-result'] },
+};
+const costOf = (kind) => kind === 'motion' ? `motion ${S.drive}` : kind; // a deployment takes far longer than a press
+const isOld = (kind) => { const w = SOLVES[kind]; return !!w?.result() && JSON.stringify(w.options()) !== S.solved[kind]; };
+const isQuick = (kind) => S.took[costOf(kind)] <= S.liveMs;
+
+/** Calls the kernel for a result and notes the settings and the time; null when the laths changed meanwhile. */
+async function solve(kind, opts) {
+  const gen = S.gen, era = S.era, cost = costOf(kind), t = performance.now();
+  const r = await K(kind === 'structure' ? 'frame' : kind === 'motion' ? 'kinetics' : kind, opts);
+  if (gen !== S.gen || era !== S.era) return null;
+  S.solved[kind] = JSON.stringify(opts); S.took[cost] = performance.now() - t;
+  return r;
+}
+
+/** Says beside every old result, on its switch and in the legend that its settings have changed. */
+function markOld() {
+  for (const [kind, w] of Object.entries(SOLVES)) {
+    const old = isOld(kind), note = $(`${kind}-old`), text = old ? `Out of date: the settings changed since this was computed. Press “${$(w.button).textContent}” to update it.` : '';
+    if (note.textContent !== text) note.textContent = text;
+    for (const id of w.figures) $(id).classList.toggle('old', old);
+    const b = $('shown').querySelector(`[data-show=${kind}]`);
+    if (b) { b.classList.toggle('old', old); b.title = `Show ${RESULTS[kind]}${old ? ' (out of date)' : ''}`; }
+  }
+  $('kitzip').disabled = isOld('kit'); // never cut from a kit of other settings
+  $('ulegend-old').classList.toggle('hidden', !isOld(S.show));
+}
+
+let refreshing = false, touched = null;
+/** After a change of the settings; `block` is the result whose own settings changed, if any. */
+async function refresh(block = null) {
+  touched = SOLVES[block] ? block : touched;
+  markOld();
+  if (refreshing) return; // the round under way sees the new settings too
+  if (S.loading || (S.recording && !S.recording.done)) { touched = null; return; }
+  const next = () => [touched, S.show].find((k) => k && isOld(k) && isQuick(k));
+  if (touched !== S.show && RESULTS[touched] && next() === touched) showResult(touched);
+  refreshing = true;
+  try {
+    for (let k = next(); k && !S.loading; k = next()) await SOLVES[k].run();
+  } catch (e) { if (e.message !== 'cancelled') throw e; } finally { refreshing = false; touched = null; markOld(); }
 }
 
 function showUtilLegend(on, title = 'lath utilization · 1 = limit') {
@@ -507,7 +651,14 @@ function colourLaths(utils, title) {
   const f = currentFamilies();
   const na = f.a.length, nb = f.b.length;
   S.viewer.colorCurves(utils.slice(0, na).map(utilizationColor), utils.slice(na, na + nb).map(utilizationColor), utils.slice(na + nb).map(utilizationColor));
-  if (S.selected) S.viewer.selectCurve(S.selected);
+}
+
+function aagStats(r) {
+  const good = r.geodesicError < 1 && r.starError < 1;
+  return `AAG web · ${r.iterations} iterations · ${r.ms} ms\n` +
+    `geodesic diagonals <b>${fmt(r.initialGeodesicError, 1)}° → ${fmt(r.geodesicError, 2)}°</b> · asymptotic stars <b>${fmt(r.initialStarError, 2)}° → ${fmt(r.starError, 2)}°</b>\n` +
+    `surface moved <b>${fmt(r.meanDeviation * toMetres() * 1000, 1)} mm</b> mean · <b>${fmt(r.maxDeviation * toMetres() * 1000, 1)} mm</b> max` +
+    (good ? ' <span class="ok">✓ every slat straight and flat</span>' : ' <span class="bad">— this surface carries no AAG web close to it; try a surface of revolution or a coarser spacing</span>');
 }
 
 async function runAag() {
@@ -520,13 +671,8 @@ async function runAag() {
     if (r.error) { el.innerHTML = `<span class="bad">${r.error}</span>`; return; }
     S.aag = r; $('diagonals').checked = true;
     S.lathUtil = null;
-    drawNetCurves();
-    S.viewer.setMeshOpacity(Math.min(0.45, surfaceOpacity())); // the optimised nodes sit a few mm off the reference surface
-    const good = r.geodesicError < 1 && r.starError < 1;
-    el.innerHTML = `AAG web · ${r.iterations} iterations · ${r.ms} ms\n` +
-      `geodesic diagonals <b>${fmt(r.initialGeodesicError, 1)}° → ${fmt(r.geodesicError, 2)}°</b> · asymptotic stars <b>${fmt(r.initialStarError, 2)}° → ${fmt(r.starError, 2)}°</b>\n` +
-      `surface moved <b>${fmt(r.meanDeviation * toMetres() * 1000, 1)} mm</b> mean · <b>${fmt(r.maxDeviation * toMetres() * 1000, 1)} mm</b> max` +
-      (good ? ' <span class="ok">✓ every slat straight and flat</span>' : ' <span class="bad">— this surface carries no AAG web close to it; try a surface of revolution or a coarser spacing</span>');
+    dropResults(); showResult('net');
+    el.innerHTML = aagStats(r);
     if ($('colorutil').checked || $('solid').checked) await runLathAll();
     updateRecipe();
   });
@@ -666,9 +812,9 @@ function showNetParams() {
   $('borderangle-row').classList.toggle('hidden', !(geo && ($('fromborder').checked || effLayout === 1)));
   // the seed row only when a seed is used; "from the border" and Jacobi angles belong to the fill
   const seedRow = $('seed-label')?.closest('.row'); if (seedRow) seedRow.classList.toggle('hidden', !seedRelevant());
-  $('fromborder').closest('.chk').classList.toggle('dim', effLayout !== 0);
-  $('jacobi').closest('.chk').classList.toggle('dim', effLayout !== 0);
-  $('continuous-row').classList.toggle('dim', effLayout !== 0);
+  $('fromborder').closest('.chk').classList.toggle('dim', $('fromborder').disabled = effLayout !== 0);
+  $('jacobi').closest('.chk').classList.toggle('dim', $('jacobi').disabled = effLayout !== 0);
+  $('continuous-row').classList.toggle('dim', $('continuous').disabled = effLayout !== 0);
 }
 
 // ---------------------------------------------------------------------------
@@ -711,8 +857,8 @@ async function runLathAll() {
   });
   if (!r || gen !== S.gen || S.netData !== data || S.aag !== aag) return;
   S.lathUtil = r.utilization;
-  if ($('colorutil').checked) colourLaths(r.utilization, 'lath strain utilization · 1 = limit'); else { S.viewer.colorCurves(null, null, null); showUtilLegend(false); }
   if (sweep && r.sweepVertices.length) S.viewer.showSolid('sweepAll', r.sweepVertices, r.sweepFaces, 'solid'); else S.viewer.clearOverlay('sweepAll');
+  if (S.show === 'net') showResult('net'); else S.viewer.setOverlayVisible('sweepAll', false);
   const n = r.utilization.length, m = toMetres();
   $('laths-stats').innerHTML = `<b>${n}</b> laths · total <b>${fmt(r.totalLength * m, 1)} m</b> of ${$('width').value} × ${$('thick').value} mm · buildable <b class="${r.buildable === n ? 'ok' : 'bad'}">${r.buildable} / ${n}</b> · peak utilization <b>${fmt(r.maxUtilization, 2)}</b> · ${r.ms} ms`;
   drawQuality(data, S.stats.boundaryVertices === 0);
@@ -738,7 +884,7 @@ function togglePicked(p) {
   if (!best || bd > 0.06 * S.size) return;
   const i = S.picked.findIndex((q) => Math.hypot(q[0] - best[0], q[1] - best[1], q[2] - best[2]) < 1e-9);
   if (i >= 0) S.picked.splice(i, 1); else S.picked.push(best);
-  showPicked();
+  showPicked(); refresh('structure');
 }
 
 function showPicked() {
@@ -752,37 +898,35 @@ function frameOptions() {
   return {
     width: o.width, thickness: o.thickness, shape: o.section, toMetres: toMetres(),
     lineLoad: +$('load').value * 1000, areaLoad: +$('area').value * 1000, density: +$('material').value,
-    supports: $('supports').value, lowestBand: +$('band').value / 100, picked: S.picked.flat(),
+    supports: $('supports').value, lowestBand: +$('band').value / 100, picked: $('supports').value === 'picked' ? S.picked.flat() : [],
     supportType: +$('suptype').value, jointStiffness: jsel === 'k' ? +$('jk').value * 1000 : +jsel,
   };
 }
 
-async function runFrame() {
+/** The three runs that draw take `live`: solved again after a change, they leave the model on what it shows. */
+async function runFrame(live) {
   if (!S.netData) { $('frame-stats').textContent = 'Trace a net first.'; return; }
   await withBusy('solving frame…', async () => {
     const opts = frameOptions();
-    const gen = S.gen;
-    const r = await K('frame', opts);
-    if (gen !== S.gen) return;
-    S.frame = r;
-    if (r.error) { $('frame-stats').innerHTML = `<span class="bad">${r.error}</span>`; S.viewer.clearOverlay('supports'); S.viewer.clearOverlay('deformed'); return; }
+    const r = await solve('structure', opts);
+    if (!r) return;
+    S.frame = r.error ? null : r;
+    if (r.error) { $('frame-stats').innerHTML = `<span class="bad">${r.error}</span>`; showResult(S.show); return; }
     const jointTxt = opts.jointStiffness < 0 ? 'rigid' : opts.jointStiffness === 0 ? 'hinged' : `k = ${fmt(opts.jointStiffness / 1000, 1)} kN·m/rad`;
     $('frame-stats').innerHTML = `nodes <b>${r.nodes}</b> · joints <b>${r.joints}</b> (${jointTxt}) · elements <b>${r.elements}</b> · supports <b>${r.supports}</b> (${opts.supportType ? 'pinned' : 'fixed'}) · ${r.ms} ms\n` +
       `load <b>${fmt(r.totalLoad / 1000, 2)} kN</b> = reactions <b>${fmt(r.reactionSum / 1000, 2)} kN</b> (equilibrium ${r.equilibriumError.toExponential(0)})\n` +
       `max deflection <b>${(r.maxDisplacement * 1000).toFixed(1)} mm</b> · peak utilization <b class="${r.maxUtilization <= 1 ? 'ok' : 'bad'}">${fmt(r.maxUtilization, 2)}</b> · max torsion <b>${fmt(r.maxTorsion, 1)} N·m</b>` +
       (r.floatingLaths ? `\n<span class="bad">${r.floatingLaths} lath${r.floatingLaths > 1 ? 's' : ''} reach no support through the net and were left out</span>` : '');
-    S.viewer.showPoints('supports', r.supportPoints, 'ink', 10);
-    colourLaths(r.lathUtilization, 'frame stress utilization · 1 = allowable');
     // deformed at a readable scale: largest displacement drawn as 5 % of the size
     if (r.maxDisplacement > 0) { const k = 0.05 * S.size / (r.maxDisplacement / toMetres()); $('defscale').value = k >= 10 ? Math.round(k) : +k.toPrecision(2); }
-    showDeformed();
+    showResult(live ? S.show : 'structure');
     updateRecipe();
   });
 }
 
 function showDeformed() {
   const v = S.viewer;
-  if (!S.frame || S.frame.error || !$('deformed').checked) { v.clearOverlay('deformed'); return; }
+  if (S.show !== 'structure' || !$('deformed').checked) { v.clearOverlay('deformed'); return; }
   const k = +$('defscale').value || 1;
   const curves = S.frame.deformed.map((pts) => pts.map((q) => [q[0] + k * q[3], q[1] + k * q[4], q[2] + k * q[5]]));
   v.showPolylines('deformed', curves, 'ink', 1.1, false);
@@ -804,7 +948,7 @@ function recordingMime() {
 async function recordKinetics() {
   if (!S.kin || S.recording) return;
   const mime = recordingMime(); if (!mime) return;
-  stopKinetics();
+  showResult('motion');
   const n = S.kin.states.length;
   const frames = [...Array(n).keys()];
   const order = [...Array(6).fill(0), ...frames, ...Array(6).fill(n - 1), ...frames.slice().reverse(), ...Array(4).fill(0)];
@@ -835,29 +979,29 @@ async function recordKinetics() {
   setTimeout(() => URL.revokeObjectURL(a.href), 10000);
 }
 
-function stopKinetics(clear = false) {
+function stopKinetics() {
   if (S.kinTimer) { clearInterval(S.kinTimer); S.kinTimer = null; $('kplay').textContent = 'play'; }
-  if (clear && S.kin) { S.kin = null; $('kin-result').classList.add('hidden'); S.viewer.setMeshOpacity(surfaceOpacity()); S.viewer.colorCurves(null, null, null); showUtilLegend(false); S.viewer.clearOverlay('design'); }
 }
 
-async function runKinetics() {
+function kinOptions() {
+  const o = lathOpts();
+  return { drive: S.drive, amplitude: +$('kamp').value, stiffness: +$('kstiff').value, steps: +$('ksteps').value, width: o.width, thickness: o.thickness, maxStrain: o.maxStrain, toMetres: toMetres(), rightAngles: $('ktarget').querySelector('.on')?.dataset.kt === 'right', kick: 0.5 };
+}
+
+async function runKinetics(live) {
   if (!S.netData || S.net !== 'asymptotic') { $('kin-note').textContent = 'Kinetics needs an asymptotic net (two families): pick Asymptotic in the Net block.'; return; }
   stopKinetics();
-  const o = lathOpts();
-  const opts = { drive: S.drive, amplitude: +$('kamp').value, stiffness: +$('kstiff').value, steps: +$('ksteps').value, width: o.width, thickness: o.thickness, maxStrain: o.maxStrain, toMetres: toMetres(), rightAngles: $('ktarget').querySelector('.on')?.dataset.kt === 'right', kick: 0.5 };
-  const gen = S.gen;
-  S.viewer.clearOverlay('design');
   await withBusy(S.drive === 'deploy' ? 'pressing the kit flat and deploying it…' : 'moving the mechanism…', async () => {
-    const r = await K('kinetics', opts);
-    if (gen !== S.gen) return;
-    if (r.error) { $('kin-note').innerHTML = `<span class="bad">${r.error}</span>`; return; }
-    S.kin = r;
-    $('kin-result').classList.remove('hidden');
-    $('kfold').max = r.states.length - 1; $('kfold').value = r.states.length - 1;
-    // the deployment: the design as a dashed ghost in ink, aligned onto the deployed kit, so the eye reads the miss
-    if (r.designA?.length) S.viewer.showPolylines('design', [...r.designA, ...r.designB], S.viewer.ink(), 1.0, true);
-    showKinState(r.states.length - 1);
-    drawKinPlot();
+    const opts = kinOptions(), r = await solve('motion', opts);
+    if (!r) return;
+    const last = (r.states?.length || 1) - 1, at = live && S.kin ? S.kinShown / Math.max(1, S.kin.states.length - 1) : 1; // solved again: the fold stays
+    S.kin = r.error ? null : r;
+    $('kin-result').classList.toggle('hidden', !S.kin);
+    if (r.error) { $('kin-note').innerHTML = `<span class="bad">${r.error}</span>`; showResult(S.show); return; }
+    r.metres = opts.toMetres;
+    $('kfold').max = last; S.kinShown = Math.round(at * last); $('kfold').value = S.kinShown;
+    showResult(live ? S.show : 'motion');
+    if (S.show !== 'motion') { showKinText(S.kinShown); drawKinPlot(); }
   });
 }
 
@@ -871,7 +1015,7 @@ function colourKinLaths(st) {
   if (!elastic || mode === 'off') { S.viewer.colorCurves(null, null, null); showUtilLegend(false); return; }
   const u = mode === 'envelope' ? r.envelope : st.lathUtil, na = st.a.length;
   S.viewer.colorCurves(u.slice(0, na).map(utilizationColor), u.slice(na).map(utilizationColor), null);
-  showUtilLegend(true, mode === 'envelope' ? 'strain envelope over the whole motion · 1 = limit' : `strain utilization at fold ${st.fold.toFixed(2)} · 1 = limit`);
+  showUtilLegend(true, mode === 'envelope' ? 'strain envelope over the whole motion · 1 = limit' : `strain utilization at fold ${st.fold.toFixed(2)} · peak ${fmt(st.utilization, 2)} · 1 = limit`);
 }
 
 function showKinState(k) {
@@ -879,11 +1023,17 @@ function showKinState(k) {
   k = Math.max(0, Math.min(r.states.length - 1, k));
   const st = r.states[k];
   S.kinShown = k;
-  S.viewer.setMeshOpacity(k === 0 ? surfaceOpacity() : Math.min(0.18, surfaceOpacity()));
-  S.viewer.setCurves(st.a, st.b);
+  applyOpacity();
+  S.viewer.setCurves(st.a, st.b); hideFamilies();
   colourKinLaths(st);
+  showKinText(k);
+}
+
+/** The figures of state k, in the metres of the span the motion was solved for. */
+function showKinText(k) {
+  const r = S.kin, st = r.states[k];
   $('kfold').nextElementSibling.value = st.fold.toFixed(2);
-  const m = toMetres(), na = st.a.length;
+  const m = r.metres, na = st.a.length;
   let env = '';
   if (r.envelope?.length) {
     const n = r.envelope.length, over = (st.lathUtil || []).filter((u) => u > 1).length;
@@ -969,13 +1119,6 @@ function drawKinPlot() {
 // Pieces: stock lengths, splices, joints and boards
 // ---------------------------------------------------------------------------
 
-function clearPieces() {
-  S.pieces = null;
-  $('pieces-result')?.classList.add('hidden');
-  for (const t of ['pieceA0', 'pieceA1', 'pieceB0', 'pieceB1', 'pieceG0', 'pieceG1', 'cuts', 'notches']) S.viewer?.clearOverlay(t);
-  if (S.viewer && S.netData && !S.kin) S.viewer.setFamilyVisible('A', $('famA').checked), S.viewer.setFamilyVisible('B', $('famB').checked), S.viewer.setFamilyVisible('G', $('famG').checked);
-}
-
 function piecesOptions() {
   const o = lathOpts();
   return { stock: +$('pstock').value / toMetres(), margin: mmToModel(+$('pmargin').value), splice: mmToModel(+$('psplice').value), kerf: mmToModel(+$('pkerf').value),
@@ -983,17 +1126,16 @@ function piecesOptions() {
     notches: $('pnotches').checked, lap: 0.5, clearance: 0 };
 }
 
-async function runPieces() {
+async function runPieces(live) {
   if (!S.netData) { $('pieces-stats').textContent = 'Trace a net first.'; $('pieces-result').classList.remove('hidden'); return; }
-  const gen = S.gen, data = S.netData, aag = S.aag;
   const opts = piecesOptions();
   await withBusy('cutting the laths…', async () => {
-    const r = await K('pieces', opts);
-    if (gen !== S.gen || S.netData !== data || S.aag !== aag) return;
+    const r = await solve('pieces', opts);
+    if (!r) return;
     $('pieces-result').classList.remove('hidden');
-    if (r.error) { $('pieces-stats').innerHTML = `<span class="bad">${r.error}</span>`; return; }
-    S.pieces = r;
-    drawPieces();
+    S.pieces = r.error ? null : r;
+    if (r.error) { $('pieces-stats').innerHTML = `<span class="bad">${r.error}</span>`; showResult(S.show); return; }
+    showResult(live ? S.show : 'pieces');
     const m = toMetres(), mm = (x) => fmt(x * m * 1000, 0);
     const stockM = +$('pstock').value;
     const bound = r.boards > r.lowerBound ? `at least <b>${r.lowerBound}</b> needed — first-fit decreasing is within 11/9 of the optimum` : 'the lower bound: no packing does better';
@@ -1040,7 +1182,7 @@ function drawBoards(r) {
   const col = [css('--famA'), css('--famB'), css('--famG')];
   const stock = piecesOptions().stock, kerf = piecesOptions().kerf;
   const n = r.boardPieces.length; if (!n) return;
-  const maxRows = 24, rows = Math.min(n, maxRows), rh = (h - 4) / rows, gap = Math.min(2, rh * 0.25);
+  const maxRows = 24, rows = Math.min(n, maxRows), foot = n > rows ? 14 : 0, rh = (h - 4 - foot) / rows, gap = Math.min(2, rh * 0.25);
   const X = (len) => 2 + (len / stock) * (w - 4);
   for (let b = 0; b < rows; b++) {
     const y = 2 + b * rh;
@@ -1053,7 +1195,7 @@ function drawBoards(r) {
       at += r.pieceLengths[i];
     });
   }
-  if (n > rows) { ctx.fillStyle = css('--muted'); ctx.font = '11px system-ui, sans-serif'; ctx.textAlign = 'right'; ctx.fillText(`+ ${n - rows} more boards`, w - 6, h - 5); }
+  if (n > rows) { ctx.fillStyle = css('--muted'); ctx.font = '11px system-ui, sans-serif'; ctx.textAlign = 'right'; ctx.fillText(`+ ${n - rows} more boards`, w - 6, h - 4); }
 }
 
 // ---------------------------------------------------------------------------
@@ -1062,21 +1204,24 @@ function drawBoards(r) {
 
 const svgUrl = (svg) => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
 
-async function runKit() {
-  if (!S.netData || S.net !== 'asymptotic') { $('kit-stats').textContent = 'The kit needs an asymptotic net (two families): pick Asymptotic in the Net block.'; $('kit-result').classList.remove('hidden'); return; }
+function kitOptions() {
   const o = lathOpts();
   const scale = +$('kscale').value, toMm = toMetres() * 1000 / scale;
   // 1 : 1 — the Laths section; a model — its own strip and sheet, in mm of the model
   const width = scale === 1 ? o.width : +$('kwidth').value / toMm, thickness = scale === 1 ? o.thickness : +$('kthick').value / toMm;
-  const opts = { width, thickness, upright: o.upright, joint: +$('kjoint').value, hole: 0, clearance: +$('kclear').value / toMm,
+  return { width, thickness, upright: o.upright, joint: +$('kjoint').value, hole: 0, clearance: +$('kclear').value / toMm,
     toMm, sheetWidth: +$('ksheetw').value, sheetHeight: +$('ksheeth').value, stiffness: 0.3, steps: 8, splice: $('ksplit').checked ? 0 : -1, hub: +$('khub').value, hubRadius: 0 };
-  const gen = S.gen;
+}
+
+async function runKit() {
+  if (!S.netData || S.net !== 'asymptotic') { $('kit-stats').textContent = 'The kit needs an asymptotic net (two families): pick Asymptotic in the Net block.'; $('kit-result').classList.remove('hidden'); return; }
+  const opts = kitOptions(), scale = +$('kscale').value, { width, thickness } = opts;
   await withBusy('pressing the net flat and cutting the strips…', async () => {
-    const r = await K('kit', opts);
-    if (gen !== S.gen) return;
+    const r = await solve('kit', opts);
+    if (!r) return;
     $('kit-result').classList.remove('hidden');
+    S.kit = r.error ? null : r;
     if (r.error) { $('kit-stats').innerHTML = `<span class="bad">${r.error}</span>`; $('kitzip').classList.add('hidden'); return; }
-    S.kit = r;
     const mm = opts.toMm;
     $('kit-stats').innerHTML = `1 : ${scale} · <b>${r.strips}</b> strips · <b>${r.joints}</b> joints${r.hubs ? ` (${r.hubs} hub)` : ''} · <b>${fmt(r.totalLength * mm / 1000, 1)} m</b> of ${fmt(width * mm, 1)} × ${fmt(thickness * mm, 1)} mm · longest <b>${fmt(r.longestStrip * mm, 0)} mm</b>\n` +
       `<b>${r.sheets}</b> sheet${r.sheets === 1 ? '' : 's'} of ${opts.sheetWidth} × ${opts.sheetHeight} mm · material used <b>${(r.utilisation * 100).toFixed(0)} %</b>` + (r.sheets > r.areaBound ? ` (area bound ${r.areaBound})` : '') +
@@ -1091,7 +1236,7 @@ async function runKit() {
     $('kit-assembly').src = svgUrl(r.assemblySvg);
     $('kit-deploy').src = svgUrl(r.deploymentSvg);
     $('kit-sheet').src = svgUrl(r.firstSheetSvg);
-    $('kitzip').classList.remove('hidden');
+    $('kitzip').classList.remove('hidden'); markOld();
   });
 }
 
@@ -1144,31 +1289,112 @@ function updateRecipe() {
   if (S.pieces && !S.pieces.error) { const o = piecesOptions(); lines.push(`Net Joints: A, B (W, T, Upright as the laths) → Points, Angles, NotchesA / NotchesB; Lath Segment: Curves = A + B (+ G), Joints = Net Joints Points, StockLength = ${fmt(o.stock, 3)} (${$('pstock').value} m), Margin = ${fmt(o.margin, 4)}, SpliceLength = ${fmt(o.splice, 4)}, Balance = ${o.balance}, Kerf = ${fmt(o.kerf, 4)} → Segments, Cuts, Ne / Ns, Board, Boards, Material, Report`); }
   if (S.kit) lines.push(`Flat Kit: A, B from the net, P = the seed, scale 1 : ${$('kscale').value} (W, T in model units), Upright = ${$('upright').checked}, Joint = ${$('kjoint').value}, HubPlates = ${$('khub').value}, SheetWidth = ${$('ksheetw').value}, SheetHeight = ${$('ksheeth').value}, Splice = ${$('ksplit').checked ? 0 : -1} → Folder + Write for the SVG / DXF / CSV`);
   if (S.kin) lines.push(`Net Kinetics: drive ${S.drive}, amplitude ${$('kamp').value}, Stiffness = ${$('kstiff').value}, Steps = ${$('ksteps').value}`);
+  if (S.shape !== 'file') lines.push(`lengths are in the units of the test shape; the files saved here are in metres, ${fmt(toMetres(), 4)} × as large`);
   $('recipe').textContent = lines.join('\n');
 }
 
-/** An export button is live only when there is something to save, and says what is missing. */
+// ---------------------------------------------------------------------------
+// Export: what the model shows, at the size of the real span
+// ---------------------------------------------------------------------------
+
+/** Metres per unit of a 3D file; the visitor's own mesh keeps its units, so the curves land on the model they came from. */
+const fileScale = () => S.shape === 'file' ? 1 : toMetres();
+
+/** The curves on the model by family: the net (with G, or optimised), its pieces, or the motion at the chosen fold. Hidden families stay out. */
+function shownCurves() {
+  let of = currentFamilies();
+  if (S.show === 'motion') { const st = S.kin.states[S.kinShown]; of = { a: st.a, b: st.b, g: [] }; }
+  if (S.show === 'pieces') { of = { a: [], b: [], g: [] }; S.pieces.piecePolylines.forEach((c, i) => of['abg'[S.pieces.pieceFamily[i]]].push(c)); }
+  return [['A', of.a, 5], ['B', of.b, 1], ['G', of.g, 3]].filter(([f, c]) => c.length && $('fam' + f).checked).map(([name, curves, aci]) => ({ name, curves, aci }));
+}
+
+const fileName = (what, type) => `mite-${S.shape}-${S.net === 'none' ? '' : S.net + '-'}${what}.${type}`;
+const shownName = () => S.show === 'motion' ? `fold-${S.kin.states[S.kinShown].fold.toFixed(2)}` : S.show === 'pieces' ? 'pieces' : 'curves';
+
+/** The cutting pattern of the selected lath, or of every lath of the net. */
+async function downloadPatterns() {
+  const f = currentFamilies(), o = lathOpts(), m = toMetres(), era = S.era, gen = S.gen, sel = S.selected;
+  const which = sel ? [[sel.family, sel.index, f[sel.family.toLowerCase()][sel.index]]] : ['A', 'B', 'G'].flatMap((n) => f[n.toLowerCase()].map((c, i) => [n, i, c]));
+  await withBusy('unrolling the laths…', async () => {
+    const laths = [];
+    for (const [family, i, pts] of which) {
+      const L = await K('lath', pts.flat(), o.width, o.thickness, family !== 'G' && o.upright, o.maxStrain, false, o.section);
+      if (gen !== S.gen || era !== S.era) return;
+      if (L.unrollA?.length) laths.push({ ...L, id: family + i, name: `${family} #${i} · ${fmt(L.flatLength * m * 1000, 0)} mm` });
+      working((laths.length + 1) / which.length);
+    }
+    if (!laths.length) { say('These laths do not unroll'); return; }
+    if (laths.length < which.length) say(`${which.length - laths.length} laths do not unroll and are left out`);
+    save.text(fileName(sel ? `pattern-${sel.family}${sel.index}` : 'patterns', 'svg'), patternsToSVG(laths, m * 1000), 'image/svg+xml');
+  });
+}
+
+/** One colour bar as it stands under the model. */
+function barOf(id) {
+  const box = $(id), i = box.querySelector('i'), [lo, hi] = [...box.children].filter((e) => e.tagName === 'SPAN').map((e) => e.textContent);
+  return { lo, hi, title: [...box.querySelectorAll('b')].map((b) => [...b.childNodes].filter((n) => !n.classList?.contains('hidden')).map((n) => n.textContent).join('')).join(''),
+    stops: [...i.style.background.matchAll(/(rgb\([^)]+\))\s+([\d.]+)%/g)].map((x) => [+x[2] / 100, x[1]]),
+    ticks: [...i.querySelectorAll('em')].map((e) => [parseFloat(e.style.left) / 100, e.textContent]) };
+}
+
+/** What the model is, in one line: under the picture, and for those who cannot see it. */
+function modelCaption() {
+  const laths = S.netData ? ` · ${$('nets').querySelector('.on').textContent.toLowerCase()} · ${S.netData.countA + S.netData.countB} laths of ${$('width').value} × ${$('thick').value} mm` : '';
+  const shown = S.show === 'motion' ? ` · fold ${S.kin.states[S.kinShown].fold.toFixed(2)}` : S.show === 'net' ? '' : ` · ${S.show}`;
+  return `${SHAPES[S.shape].name}${laths} · span ${$('span').value} m${shown}`;
+}
+
+/** Names the model for a screen reader and, when that changes, says it once. */
+function describeModel() {
+  if (!S.stats) return;
+  const colours = ['legend', 'ulegend', 'clegend'].filter((id) => !$(id).classList.contains('hidden')).map((id) => barOf(id).title);
+  const text = [modelCaption(), ...colours].join(' · ');
+  if ($('model-says').textContent === text) return;
+  $('model-says').textContent = text; $('gl').setAttribute('aria-label', `3D model: ${text}`);
+}
+
+async function downloadPicture() {
+  const css = getComputedStyle(document.documentElement), col = (n) => css.getPropertyValue(n).trim();
+  S.viewer.setOverlayVisible('seed', false); // a handle, not part of the design
+  const { url, scale } = S.viewer.screenshot();
+  S.viewer.setOverlayVisible('seed', true);
+  save.png(fileName(S.show === 'motion' ? shownName() : S.show, 'png'), await pictureWithLegend(url, { scale, paper: col('--bg'), ink: col('--ink'), muted: col('--muted-text'), font: getComputedStyle(document.body).fontFamily,
+    caption: modelCaption(), bars: ['legend', 'ulegend', 'clegend'].filter((id) => !$(id).classList.contains('hidden')).map(barOf) }));
+}
+
+/** An export button is live only when there is something to save, and says what is missing; the line under them says what is saved. */
 function updateExports() {
-  const set = (id, ok, missing) => { const b = $(id); b.disabled = !ok; b.title = ok ? '' : missing; };
+  const set = (id, ok, missing, what = '') => { const b = $(id); b.disabled = !ok; b.title = ok ? what : missing; };
+  const sel = S.selected, laths = S.net !== 'isocurves';
   set('dl-mesh', !!S.vertices, 'No surface yet');
-  set('dl-curves', !!S.netData, 'Choose a net first');
-  set('dl-pattern', !!S.lath?.unrollA?.length, 'Select a lath in the viewport first');
+  for (const id of ['dl-curves', 'dl-dxf']) set(id, !!S.netData && shownCurves().length > 0, 'Choose a net first');
+  set('dl-pattern', !!S.netData && laths, laths ? 'Choose a net first' : 'Isocurves are not laths', 'Grasshopper: Lath Unroll');
+  $('dl-pattern').textContent = sel ? `pattern of ${sel.family} #${sel.index} .svg` : 'all patterns .svg';
+  const showing = { net: S.netData ? 'the net' : 'the surface', pieces: 'the pieces', structure: 'the net', motion: 'the motion at this fold' }[S.show];
+  $('export-note').textContent = `Curves and picture save what the model shows: ${showing}. ` +
+    (S.shape === 'file' ? '3D files keep the units of your mesh' : `3D files are in metres, at the span of ${$('span').value} m`) +
+    `; patterns are 1 : 1 in millimetres, ${sel ? 'of the selected lath' : 'every lath on one sheet, or select one'}.`;
 }
 
 // ---------------------------------------------------------------------------
 // The design in the page address (design.js): share, reload, examples
 // ---------------------------------------------------------------------------
 
-function designText() {
-  if (S.shape === 'file') return null; // the mesh itself cannot travel in an address
+/** Has the visitor turned the view away from the fitted one? */
+function viewMoved() {
+  if (!S.cameraHome) return false;
+  return S.viewer.getCamera().some((x, i) => Math.abs(x - S.cameraHome[i]) > 0.01 * S.size);
+}
+
+/** The design as address text, with the view unless `view` is false; null on the visitor's own mesh, which cannot travel in an address. */
+function designText({ view = true } = {}) {
+  if (S.shape === 'file' && view) return null;
   const defaults = SHAPES[S.shape].params.map((p) => p[3]);
-  const cam = S.viewer.getCamera();
-  const moved = S.cameraHome && cam.some((x, i) => Math.abs(x - S.cameraHome[i]) > 0.01 * S.size);
   return encodeDesign({
     shape: S.shape, params: defaults.map((v, i) => S.params[i] ?? v), defaults, mode: S.mode, net: S.net, layout: S.layout,
     seed: S.seed, dir: directionRelevant() && S.dir.join() !== DEFAULT_DIR.join() ? S.dir : null,
     loft: S.shape === 'loft' && S.loft?.edited ? S.loft.flatControls().flat() : null,
-    camera: moved ? cam : null, upright: $('upright').checked,
+    camera: view && viewMoved() ? S.viewer.getCamera() : null, upright: $('upright').checked,
   }, $);
 }
 
@@ -1176,12 +1402,69 @@ let rememberTimer = null;
 /** Writes the design into the address once the user pauses; no history entry, so Back still leaves the page. */
 function remember() {
   clearTimeout(rememberTimer);
+  S.addressDue = true; // until it is written: the smoke test waits for it
   rememberTimer = setTimeout(() => {
     if (S.busy > 0 || S.loading) { remember(); return; }
+    S.addressDue = false;
     const text = designText(); // null on the visitor's own mesh: no address, and no example is the active one
     history.replaceState(null, '', text ? '#' + text : location.pathname + location.search);
     markExample(text);
+    S.history.settle(designStep()); showSteps();
   }, 400);
+}
+
+// ---------------------------------------------------------------------------
+// Undo and redo (history.js) over the same text
+// ---------------------------------------------------------------------------
+
+function designStep() {
+  return { text: designText({ view: false }), file: S.shape === 'file' ? S.file : null, picked: $('supports').value === 'picked' ? S.picked.slice() : null };
+}
+
+/** Notes a change of the design as a step; `e` is the event that made it. A change of the view alone is not a step. */
+function record(e) {
+  const t = e?.target;
+  S.history.push(designStep(), t?.type === 'range' ? t : null);
+  showSteps();
+}
+
+/** A control's name as the panel writes it, without its unit. */
+function controlName(id) {
+  const l = document.querySelector(`label[for="${id}"]`) || $(id)?.closest('label');
+  const text = l && [...l.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE).map((n) => n.textContent.trim()).join(' ').trim();
+  return text || id;
+}
+
+const MAC = /Mac|iPhone|iPad/.test(navigator.platform);
+function showSteps() {
+  const h = S.history;
+  for (const [id, by, can, keys] of [['undo', -1, h.canUndo, MAC ? '⌘Z' : 'Ctrl+Z'], ['redo', 1, h.canRedo, MAC ? '⇧⌘Z' : 'Ctrl+Shift+Z']]) {
+    const word = id === 'undo' ? 'Undo' : 'Redo', what = h.label(by, controlName);
+    $(id).disabled = !can;
+    $(id).title = can ? `${word}: ${what} (${keys})` : `Nothing to ${id}`;
+    $(id).setAttribute('aria-label', can ? `${word}: ${what}` : word);
+  }
+}
+
+let saidTimer = null;
+function say(text) {
+  $('said').textContent = text; $('said').classList.add('on');
+  clearTimeout(saidTimer); saidTimer = setTimeout(() => $('said').classList.remove('on'), 2200);
+}
+
+async function step(by) {
+  const what = S.history.label(by, controlName), to = S.history.move(by);
+  if (!to) return;
+  say(`${by < 0 ? 'Undone' : 'Redone'}: ${what}`);
+  if (to.file) S.file = to.file;
+  setDesign(to.text, true);
+  if (to.picked) { $('supports').value = 'picked'; $('supports').dispatchEvent(new Event('change')); }
+  showSteps(); markExample(designText());
+  await loadShape();
+  if (S.history.current !== to) return; // another step was taken meanwhile
+  hideFamilies();
+  if (to.picked) { S.picked = to.picked.slice(); showPicked(); }
+  remember();
 }
 
 function markExample(text) {
@@ -1191,10 +1474,10 @@ function markExample(text) {
   });
 }
 
-/** Puts a design (address text) into the controls; the caller loads the shape. */
-function setDesign(text) {
+/** Puts a design (address text) into the controls; the caller loads the shape. `own` lets the visitor's own mesh through (undo). */
+function setDesign(text, own = false) {
   const values = (box, key) => [...$(box).querySelectorAll('button')].map((b) => b.dataset[key]);
-  const d = decodeDesign(text, { shapes: SHAPES, modes: values('modes', 'mode'), nets: values('nets', 'net'), layouts: values('layouts', 'layout') });
+  const d = decodeDesign(text, { shapes: SHAPES, modes: values('modes', 'mode'), nets: values('nets', 'net'), layouts: values('layouts', 'layout'), own });
   S.shape = d.shape; renderShapeParams();
   $('shape-params').querySelectorAll('input').forEach((inp, i) => { inp.value = d.params[i]; S.params[i] = +inp.value; inp.nextElementSibling.value = inp.value; });
   for (const id of CONTROLS) setControl($(id), d.controls[id]);
@@ -1209,13 +1492,17 @@ function setDesign(text) {
   return d;
 }
 
+function hideFamilies() { for (const f of ['A', 'B', 'G']) if (!$('fam' + f).checked) S.viewer.setFamilyVisible(f, false); }
+
 async function openDesign(text) {
   const d = setDesign(text);
+  record();
+  S.fitted = null; // a design that is opened is framed, or shown in the view it carries
   await loadShape();
   if (S.shape !== d.shape) return; // another shape was picked meanwhile
   const away = d.camera && Math.hypot(d.camera[0] - d.camera[3], d.camera[1] - d.camera[4], d.camera[2] - d.camera[5]);
   if (away > 0.01 * S.size && away < 20 * S.size) S.viewer.setCamera(d.camera); // a view with no direction, or from so far that nothing shows, keeps the fitted one
-  for (const f of ['A', 'B', 'G']) if (!$('fam' + f).checked) S.viewer.setFamilyVisible(f, false);
+  hideFamilies();
   markExample((text || '').replace(/^#/, ''));
 }
 
@@ -1239,7 +1526,9 @@ function buildSections() {
   bar.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
     const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    $(b.dataset.to).scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' });
+    const to = $(b.dataset.to), h = to.querySelector('h2');
+    to.scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' });
+    if (e.detail === 0) { h.tabIndex = -1; h.focus({ preventScroll: true }); } // by key: the next tab stop is in the section, not after the bar
   });
   let shown = null;
   const spy = () => {
@@ -1275,13 +1564,14 @@ async function main() {
     if (S.lath) { drawLathPlot($('plot'), S.lath); drawUnroll($('unroll'), S.lath); }
     if (S.netData) drawQuality(S.netData, S.stats.boundaryVertices === 0);
     if (S.kin) drawKinPlot();
-    if (S.pieces) { drawPieces(); drawBoards(S.pieces); }
+    if (S.pieces) { if (S.show === 'pieces') drawPieces(); drawBoards(S.pieces); }
   });
 
   S.viewer = new Viewer($('gl'));
   S.viewer.setTheme(dark);
   buildShapeUI();
   buildSections();
+  radioGroups();
   $('examples').innerHTML = EXAMPLES.map((x) => `<button title="${x.what}">${x.name}</button>`).join('');
   showNetParams(); updateExports();
 
@@ -1303,33 +1593,53 @@ async function main() {
     S.selected = o;
     S.viewer.selectCurve(o);
     if (o) analyseSelected(); else { $('lath-result').classList.add('hidden'); S.viewer.clearOverlay('sweep'); }
+    updateExports();
   };
   S.viewer.onHover = (o) => {
     if (!o) { $('hud-hover').textContent = ''; return; }
     const pts = o.points; let L = 0; for (let i = 1; i < pts.length; i++) L += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1], pts[i][2] - pts[i - 1][2]);
-    if (S.kin) { // a kinetic state is on screen: its laths, this state's strain and the envelope over the motion
+    if (S.show === 'motion') { // a kinetic state is on screen: its laths, this state's strain and the envelope over the motion
       const st = S.kin.states[S.kinShown ?? 0], l = (o.family === 'A' ? 0 : st.a.length) + o.index;
       const u = st.lathUtil?.[l], e = S.kin.envelope?.[l];
-      $('hud-hover').textContent = `family ${o.family} #${o.index} · length ${fmt(L, 3)}` + (u != null ? ` · utilization ${fmt(u, 2)} at fold ${st.fold.toFixed(2)}` : '') +
+      $('hud-hover').textContent = `family ${o.family} #${o.index} · length ${fmt(L * toMetres(), 2)} m` + (u != null ? ` · utilization ${fmt(u, 2)} at fold ${st.fold.toFixed(2)}` : '') +
         (e != null ? ` · envelope ${fmt(e, 2)} at fold ${S.kin.states[S.kin.envelopeState[l]].fold.toFixed(2)} (${KIN_SOURCE[S.kin.envelopeSource[l]] || '—'})` : '');
       return;
     }
     const f = currentFamilies();
-    const u = S.lathUtil?.[(o.family === 'A' ? 0 : o.family === 'B' ? f.a.length : f.a.length + f.b.length) + o.index];
-    $('hud-hover').textContent = `family ${o.family} #${o.index} · length ${fmt(L, 3)}` + (u != null ? ` · utilization ${fmt(u, 2)}` : '') + ' · click for the lath';
+    const stress = S.show === 'structure';
+    const u = (stress ? S.frame.lathUtilization : S.lathUtil)?.[(o.family === 'A' ? 0 : o.family === 'B' ? f.a.length : f.a.length + f.b.length) + o.index];
+    $('hud-hover').textContent = `family ${o.family} #${o.index} · length ${fmt(L * toMetres(), 2)} m` + (u != null ? ` · ${stress ? 'stress ' : ''}utilization ${fmt(u, 2)}` : '') + ' · click for the lath';
   };
   S.viewer.onPickVertex = async (p, shift) => {
     if (S.picking && !shift) { togglePicked(p); return; }
     if (!shift) return;
     S.seed = await K('nearestVertex', p[0], p[1], p[2]);
+    record(); remember(); // the release's own remember() may have run before the kernel answered
     await updateSeedHandle();
     if (S.net !== 'none') traceNet();
   };
+  const moved = () => remember();
+  modelKeys($('gl'), {
+    turn: (x, y) => { S.viewer.turn(x * Math.PI / 18, y * Math.PI / 18); moved(); },
+    pan: (x, y) => { S.viewer.pan(x * 0.06, y * 0.06); moved(); },
+    zoom: (f) => { S.viewer.zoom(f); moved(); },
+    view: () => { S.viewer.view('iso'); moved(); },
+    lath: (by) => {
+      const seen = S.viewer.curveObjects.filter((o) => o.line.visible);
+      if (!seen.length) { say(S.show === 'pieces' ? 'Choose net over the model to step through the laths' : 'No laths to step through'); return; }
+      const i = seen.indexOf(S.viewer.selected), o = seen[i < 0 ? (by > 0 ? 0 : seen.length - 1) : (i + by + seen.length) % seen.length];
+      S.viewer.onPickCurve(o); S.viewer.onHover(o);
+      say($('hud-hover').textContent.replace(' · click for the lath', ''));
+    },
+    clear: () => { if (S.viewer.selected) { S.viewer.onPickCurve(null); S.viewer.onHover(null); } },
+  });
   $('seed-clear').addEventListener('click', async () => { S.seed = -1; await updateSeedHandle(); if (S.net !== 'none') traceNet(); });
   S.viewer.onHandleDrag = (id, p) => { S.loft.setControl(id, p); S.loft.edited = true; loadShape({ light: true }); };
   S.viewer.onHandleDragEnd = () => { if (S.net !== 'none') scheduleNet(); };
   S.viewer.onDirectionDrag = (d) => { S.dir = d; };
   S.viewer.onDirectionDragEnd = () => { if (S.net !== 'none') traceNet(); };
+  $('shown').innerHTML = Object.entries(RESULTS).map(([k, what]) => `<button data-show="${k}" title="Show ${what}">${k}</button>`).join('');
+  $('shown').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { showResult(b.dataset.show); refresh(); } });
   document.querySelectorAll('.cam button').forEach((b) => b.addEventListener('click', () => S.viewer.view(b.dataset.view)));
 
   // analysis
@@ -1341,7 +1651,10 @@ async function main() {
   $('smooth').addEventListener('input', (e) => { e.target.nextElementSibling.value = e.target.value; });
   $('smooth').addEventListener('change', (e) => { S.smooth = +e.target.value; S.curv = null; applyMode(); });
   for (const id of ['dirs', 'umb', 'wire']) $(id).addEventListener('change', applyMode);
-  $('opacity').addEventListener('input', (e) => { e.target.nextElementSibling.value = e.target.value; if (!S.kin || +$('kfold').value === 0) S.viewer.setMeshOpacity(surfaceOpacity()); });
+  $('opacity').addEventListener('input', (e) => { e.target.nextElementSibling.value = e.target.value; applyOpacity(); });
+
+  // a setting of the net shows on the net: leave a result first (the family switches act on all of them)
+  for (const ev of ['input', 'change']) $('net-block').addEventListener(ev, (e) => { if (S.show !== 'net' && !/^fam[ABG]$/.test(e.target.id)) showResult('net'); }, true);
 
   // nets
   $('nets').addEventListener('click', (e) => {
@@ -1370,13 +1683,11 @@ async function main() {
   $('isofield').addEventListener('change', () => { if (S.net === 'isocurves') traceNet(); });
   for (const id of ['continuous', 'jacobi']) $(id).addEventListener('change', () => { if (S.net !== 'none') traceNet(); });
   $('fromborder').addEventListener('change', () => { showNetParams(); if (S.net !== 'none') traceNet(); });
-  $('crossings').addEventListener('change', () => {
-    if (S.netData?.crossings && $('crossings').checked) S.viewer.showPoints('crossings', S.netData.crossings.points, 'ink', 3.5); else S.viewer.clearOverlay('crossings');
-  });
+  $('crossings').addEventListener('change', showCrossings);
   $('panels').addEventListener('change', () => runPanels(false));
   $('panels-fixborder').addEventListener('change', () => { if (S.panels?.planarized) runPanels(true); });
-  $('planarize').addEventListener('click', () => { $('panels').checked = true; runPanels(true); });
-  const famToggle = (f, id) => () => { if (S.pieces) { S.viewer.setOverlayVisible(`piece${f}0`, $(id).checked); S.viewer.setOverlayVisible(`piece${f}1`, $(id).checked); } else S.viewer.setFamilyVisible(f, $(id).checked); };
+  $('planarize').addEventListener('click', () => { $('panels').checked = true; showResult('net'); runPanels(true); });
+  const famToggle = (f, id) => () => { if (S.show === 'pieces') { S.viewer.setOverlayVisible(`piece${f}0`, $(id).checked); S.viewer.setOverlayVisible(`piece${f}1`, $(id).checked); } else S.viewer.setFamilyVisible(f, $(id).checked); };
   $('famA').addEventListener('change', famToggle('A', 'famA'));
   $('famB').addEventListener('change', famToggle('B', 'famB'));
 
@@ -1386,8 +1697,8 @@ async function main() {
     inp.addEventListener('change', () => { if (S.selected) analyseSelected(); if ($('colorutil').checked || $('solid').checked) runLathAll(); });
   });
   for (const id of ['upright', 'section', 'align']) $(id).addEventListener('change', () => { if (S.selected) analyseSelected(); if ($('colorutil').checked || $('solid').checked) runLathAll(); });
-  $('solid').addEventListener('change', () => { if ($('solid').checked || $('colorutil').checked) runLathAll(); else S.viewer.clearOverlay('sweepAll'); });
-  $('colorutil').addEventListener('change', () => { if ($('colorutil').checked) runLathAll(); else { S.lathUtil = null; S.viewer.colorCurves(null, null, null); showUtilLegend(false); if (S.selected) S.viewer.selectCurve(S.selected); if (S.netData) drawQuality(S.netData, S.stats.boundaryVertices === 0); } });
+  $('solid').addEventListener('change', () => { showResult('net'); if ($('solid').checked || $('colorutil').checked) runLathAll(); else S.viewer.clearOverlay('sweepAll'); });
+  $('colorutil').addEventListener('change', () => { if ($('colorutil').checked) { showResult('net'); runLathAll(); } else { S.lathUtil = null; showResult('net'); if (S.netData) drawQuality(S.netData, S.stats.boundaryVertices === 0); } });
   $('span').addEventListener('input', (e) => { e.target.nextElementSibling.value = e.target.value; });
   $('span').addEventListener('change', () => { if (S.netData) { traceNetStatsOnly(); if ($('colorutil').checked || $('solid').checked) runLathAll(); } });
 
@@ -1396,7 +1707,7 @@ async function main() {
     if (!S.netData?.web) return;
     if (!$('diagonals').checked) S.aag = null;
     await K('useDiagonals', $('diagonals').checked && !S.aag);
-    S.lathUtil = null; drawNetCurves();
+    S.lathUtil = null; dropResults(); showResult('net');
     if ($('colorutil').checked || $('solid').checked) runLathAll();
   });
   $('aag').addEventListener('click', runAag);
@@ -1404,9 +1715,9 @@ async function main() {
   $('famG').addEventListener('change', famToggle('G', 'famG'));
 
   // structure
-  $('frame').addEventListener('click', runFrame);
-  $('deformed').addEventListener('change', showDeformed);
-  $('defscale').addEventListener('change', showDeformed);
+  $('frame').addEventListener('click', () => runFrame().then(() => refresh()));
+  $('deformed').addEventListener('change', () => { if (S.frame) showResult('structure'); });
+  $('defscale').addEventListener('change', () => { if (S.frame) showResult('structure'); });
   for (const id of ['load', 'area', 'band', 'jk']) $(id).addEventListener('input', (e) => { e.target.nextElementSibling.value = e.target.value; });
   const structRows = () => {
     $('band-row').classList.toggle('hidden', $('supports').value !== 'lowest');
@@ -1436,11 +1747,10 @@ async function main() {
     $('ktarget').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
   });
   for (const id of ['kamp', 'kstiff', 'ksteps']) $(id).addEventListener('input', (e) => { e.target.nextElementSibling.value = e.target.value; });
-  $('kinrun').addEventListener('click', runKinetics);
-  $('kitrun').addEventListener('click', runKit);
-  $('piecesrun').addEventListener('click', runPieces);
+  $('kinrun').addEventListener('click', () => runKinetics().then(() => refresh()));
+  $('kitrun').addEventListener('click', () => runKit().then(() => refresh()));
+  $('piecesrun').addEventListener('click', () => runPieces().then(() => refresh()));
   for (const id of ['pstock', 'psplice', 'pmargin', 'pkerf']) $(id).addEventListener('input', (e) => { e.target.nextElementSibling.value = e.target.value; });
-  for (const id of ['pstock', 'psplice', 'pmargin', 'pkerf', 'pbalance', 'pnotches']) $(id).addEventListener('change', () => { if (S.pieces) runPieces(); });
   $('kitzip').addEventListener('click', downloadKit);
   for (const id of ['kclear', 'kwidth', 'kthick']) $(id).addEventListener('input', (e) => { e.target.nextElementSibling.value = e.target.value; });
   $('kscale').addEventListener('change', () => $('kmodel').classList.toggle('hidden', $('kscale').value === '1'));
@@ -1448,14 +1758,15 @@ async function main() {
     const b = e.target.closest('button'); if (!b) return;
     $('kcolour').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
     S.kinColour = b.dataset.kc;
-    if (S.kin) colourKinLaths(S.kin.states[S.kinShown ?? 0]);
+    if (S.kin) showResult('motion');
   });
-  $('kfold').addEventListener('input', () => { stopKinetics(); showKinState(+$('kfold').value); drawKinPlot(); });
+  $('kfold').addEventListener('input', () => { if (S.show !== 'motion') showResult('motion'); stopKinetics(); showKinState(+$('kfold').value); drawKinPlot(); });
   $('krecord').addEventListener('click', () => recordKinetics());
   if (!recordingMime()) { $('krecord').disabled = true; $('krecord').title = 'This browser cannot record the viewport (no MediaRecorder)'; }
   $('kplay').addEventListener('click', () => {
     if (S.kinTimer) { stopKinetics(); return; }
     if (!S.kin) return;
+    if (S.show !== 'motion') showResult('motion');
     let k = +$('kfold').value, dir = 1;
     $('kplay').textContent = 'pause';
     S.kinTimer = setInterval(() => {
@@ -1471,7 +1782,9 @@ async function main() {
       const g = await readMeshFile(file);
       S.file = g; S.seed = -1;
       S.shape = 'file'; renderShapeParams();
+      record();
       await loadShape();
+      remember();
     } catch (err) { alert(err.message); }
   };
   $('file').addEventListener('change', (e) => { if (e.target.files[0]) loadFile(e.target.files[0]); });
@@ -1483,23 +1796,36 @@ async function main() {
   document.addEventListener('drop', (e) => { e.preventDefault(); dragDepth = 0; $('drop').classList.add('hidden'); if (e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0]); });
 
   // export
-  $('dl-mesh').addEventListener('click', () => save.text(`mite-${S.shape}.obj`, meshToOBJ(S.vertices, S.triangles, S.shape)));
-  $('dl-curves').addEventListener('click', () => { if (S.netData) save.text(`mite-${S.net}.obj`, curvesToOBJ(S.netData.a, S.netData.b)); });
-  $('dl-pattern').addEventListener('click', () => { if (S.lath?.unrollA?.length) save.text('mite-lath-pattern.svg', unrollToSVG(S.lath), 'image/svg+xml'); });
-  $('dl-png').addEventListener('click', () => save.png('mite-view.png', S.viewer.screenshot()));
+  $('dl-mesh').addEventListener('click', () => save.text(`mite-${S.shape}.obj`, meshToOBJ(S.vertices, S.triangles, S.shape, fileScale())));
+  $('dl-curves').addEventListener('click', () => save.text(fileName(shownName(), 'obj'), curvesToOBJ(shownCurves(), fileScale())));
+  $('dl-dxf').addEventListener('click', () => save.text(fileName(shownName(), 'dxf'), curvesToDXF(shownCurves(), fileScale(), S.shape !== 'file'), 'application/dxf'));
+  $('dl-pattern').addEventListener('click', downloadPatterns);
+  $('dl-png').addEventListener('click', downloadPicture);
   $('dl-recipe').addEventListener('click', () => { updateRecipe(); $('recipe').classList.toggle('hidden'); });
 
   window.addEventListener('keydown', (e) => { if (e.key === 'f' && !e.target.closest('input,select,textarea')) S.viewer.view('iso'); });
 
   // the address follows the design; a pasted address or an example opens one
-  for (const ev of ['change', 'click']) $('panel').addEventListener(ev, remember);
+  for (const ev of ['change', 'click']) $('panel').addEventListener(ev, (e) => {
+    record(e); remember(); updateExports();
+    if (e.target.closest('.btn')) markOld(); // the runs themselves
+    else refresh(e.target.closest('.block')?.id.replace(/-block$/, '').replace('kinetics', 'motion'));
+  });
   S.viewer.controls.addEventListener('end', remember);
-  $('gl').addEventListener('pointerup', () => { remember(); $('stage').classList.add('used'); });
+  $('gl').addEventListener('pointerup', () => { record(); remember(); $('stage').classList.add('used'); });
   $('examples').addEventListener('click', (e) => {
     const i = [...$('examples').children].indexOf(e.target.closest('button'));
     if (i >= 0) openDesign(EXAMPLES[i].hash);
   });
   $('share').addEventListener('click', copyLink);
+  $('undo').addEventListener('click', () => step(-1));
+  $('redo').addEventListener('click', () => step(1));
+  window.addEventListener('keydown', (e) => {
+    if (!(e.ctrlKey || e.metaKey) || e.altKey || e.target.closest?.('input[type=number], input[type=text], textarea')) return; // a typed number has its own undo
+    const k = e.key.toLowerCase(), by = k === 'z' ? (e.shiftKey ? 1 : -1) : k === 'y' && !e.shiftKey ? 1 : 0;
+    if (!by) return;
+    e.preventDefault(); step(by);
+  });
   window.addEventListener('hashchange', () => openDesign(location.hash));
 
   // The design (the address, or the default: a saddle with its asymptotic web) is set

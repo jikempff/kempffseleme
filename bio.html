@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!-- Made by pages.py from index.html. Edit index.html instead. -->
-<!-- After changing this file run: python3 pages.py -->
+<!-- After changing this file run: python3 pages.py. Spanish text is in es.json. -->
 <html lang="en">
 <head>
   <meta charset="UTF-8">
@@ -10,6 +10,9 @@
   <meta name="description" content="José I. Kempff Seleme is an architect from Santa Cruz de la Sierra, Bolivia, working at Foster + Partners in Madrid, between architecture and computation.">
   <meta name="author" content="bio · kempff/seleme">
   <link rel="canonical" href="https://kempffsele.me/bio">
+  <link rel="alternate" hreflang="en" href="https://kempffsele.me/bio">
+  <link rel="alternate" hreflang="es" href="https://kempffsele.me/es/bio">
+  <link rel="alternate" hreflang="x-default" href="https://kempffsele.me/bio">
 
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="kempff/seleme">
@@ -225,6 +228,16 @@
     }
     .social-icons a:hover { opacity: 0.4; transform: translateY(-2px); }
     .social-icons svg { width: clamp(16px, 1.3vw, 24px); height: clamp(16px, 1.3vw, 24px); }
+
+    /* Language switch: beside the icons, or at the top right on phones */
+    .lang { display: flex; align-items: center; font-size: clamp(0.9rem, 1vw, 1.2rem); letter-spacing: 0.04em; line-height: 1; }
+    .lang a { display: block; color: var(--muted); text-decoration: none; line-height: 1; padding: 6px 0; }
+    .lang a[aria-current] { color: var(--fg); font-weight: 500; }
+    .lang a:hover { color: var(--fg); }
+    .lang a + a::before { content: '/'; color: var(--muted); font-weight: 400; margin: 0 0.4em; }
+    .social-icons .lang { margin-left: clamp(4px, 0.6vw, 12px); }
+    .social-icons .lang a:hover { opacity: 1; transform: none; }
+    .lang-top { display: none; }
 
     /* ── Content pane ─────────────────────────── */
     .content {
@@ -843,6 +856,18 @@
     @media (max-width: 540px) {
       .mobile-logo { display: block; }
       .hamburger { display: flex; }
+      .social-icons .lang { display: none; }
+      .lang-top {
+        display: flex;
+        position: fixed;
+        top: calc(env(safe-area-inset-top, 0px) + 16px);
+        right: calc(env(safe-area-inset-right, 0px) + 12px);
+        height: 54px;
+        z-index: 100;
+        font-size: 1rem;
+      }
+      .lang-top a { padding: 14px 0 14px 14px; }
+      .lang-top a + a { padding: 14px 8px 14px 0; }
 
       /* White strip behind the logo and menu icon, so scrolled text never shows through */
       .shell:not(.home-mode):not(.play-mode) > header::before {
@@ -974,7 +999,8 @@
       .play-slider::-moz-range-thumb { width: 22px; height: 22px; border-radius: 50%; background: var(--fg); border: 3px solid var(--bg); }
       /* Logo and menu button stay legible over the drawings */
       .shell.play-mode .mobile-logo svg,
-      .shell.play-mode .hamburger svg { filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 2px #fff); }
+      .shell.play-mode .hamburger svg,
+      .shell.play-mode .lang-top { filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 2px #fff); }
     }
   </style>
   <!-- Cookie-free visit stats, self-hosted on the home NAS (Umami) -->
@@ -1000,6 +1026,7 @@
       <rect x="255.1" y="106.25" width="56.7" height="354.4" transform="translate(566.9 0) rotate(90)"/>
     </svg>
   </button>
+  <div class="lang lang-top" role="group" aria-label="Language"><a href="/bio" data-lang="en" hreflang="en" lang="en" aria-label="English" aria-current="true">en</a><a href="/es/bio" data-lang="es" hreflang="es" lang="es" aria-label="Español">es</a></div>
   </header>
   <div class="menu-overlay" onclick="closeMenu()"></div>
 
@@ -1044,6 +1071,7 @@
       <a href="mailto:joseignacio@kempffsele.me" aria-label="Email José">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
       </a>
+      <div class="lang" role="group" aria-label="Language"><a href="/bio" data-lang="en" hreflang="en" lang="en" aria-label="English" aria-current="true">en</a><a href="/es/bio" data-lang="es" hreflang="es" lang="es" aria-label="Español">es</a></div>
     </div>
 
   </aside>
@@ -1066,9 +1094,27 @@
 </div>
 
 <script>
+  // Everything the script itself says. Strict JSON: pages.py translates it for /es
+  const words = {
+    "titles": { "bio": "bio", "cv": "resume", "writings": "writings", "play": "play", "contact": "contact", "portfolio": "portfolio", "computation": "computation" },
+    "menu": "Menu",
+    "closeMenu": "Close menu",
+    "empty": "Please fill this in.",
+    "badEmail": "That email address doesn’t look right.",
+    "checkFields": "Please check the highlighted fields.",
+    "sending": "Sending…",
+    "submit": "Submit",
+    "sent": "Thanks, your message was sent. I’ll get back to you soon.",
+    "notSent": "Sorry, the message couldn’t be sent. Please try again, or write to",
+    "noToys": "couldn’t load the toys"
+  };
+  // Spanish pages have the same addresses under /es
+  const root = document.documentElement.lang === 'es' ? '/es' : '';
+  const urlOf = id => root + '/' + (id === 'home' ? '' : id);
+  const pageAt = () => location.pathname.slice(root.length).replace(/^\/|\/$/g, '') || 'home';
   const projects = {'super-man': 'super m.a.n.', 'scoring-the-sky': 'scoring the sky', 'morphogenetic-midtown': 'morphogenetic midtown', 'iberian-pavilion': 'iberian pavilion + italo-iberian foundation', 'asymptotic-gridshells': 'asymptotic gridshells', 'mnau': 'mnau', 'casas-vivas': 'casas vivas', 'uru-uru': 'uru-uru', 'eixo-atlantico': 'eixo atlántico', 'travesy': 'travesy', 'glasshouse': 'glasshouse'};
   const internalPages = ['bio', 'portfolio', 'computation', 'writings', 'play', 'cv', 'contact'];
-  const pageTitles = { home: '', bio: 'bio', cv: 'resume', writings: 'writings', play: 'play', contact: 'contact', portfolio: 'portfolio', computation: 'computation' };
+  const pageTitles = Object.assign({ home: '' }, words.titles);
   Object.keys(projects).forEach(p => { internalPages.push('portfolio/' + p); pageTitles['portfolio/' + p] = projects[p]; });
   const siteTitle = 'kempff/seleme';
 
@@ -1079,7 +1125,7 @@
     sidebar.classList.toggle('open', open);
     overlay.classList.toggle('active', open);
     burger.setAttribute('aria-expanded', open ? 'true' : 'false');
-    burger.setAttribute('aria-label', open ? 'Close menu' : 'Menu');
+    burger.setAttribute('aria-label', open ? words.closeMenu : words.menu);
   }
   function toggleMenu() {
     const open = !document.querySelector('.sidebar').classList.contains('open');
@@ -1127,7 +1173,7 @@
     if (id !== 'home' && internalPages.indexOf(id) === -1) id = 'home';
     // Pages built by pages.py hold one section each; the others are a normal visit away
     if (pushState !== false) keepPlace();
-    if (!document.getElementById(id)) { location.assign(id === 'home' ? '/' : '/' + id); return; }
+    if (!document.getElementById(id)) { location.assign(urlOf(id)); return; }
     document.querySelectorAll('.page').forEach(p => {
       p.classList.toggle('active', p.id === id);
     });
@@ -1144,11 +1190,14 @@
     document.querySelector('.shell').classList.toggle('home-mode', id === 'home');
     document.title = pageTitles[id] ? pageTitles[id] + ' · ' + siteTitle : siteTitle;
     var canon = document.querySelector('link[rel="canonical"]');
-    if (canon) canon.href = 'https://kempffsele.me/' + (id === 'home' ? '' : id);
+    if (canon) canon.href = 'https://kempffsele.me' + urlOf(id);
+    document.querySelectorAll('[data-lang]').forEach(a => {
+      a.href = (a.dataset.lang === 'es' ? '/es/' : '/') + (id === 'home' ? '' : id);
+    });
     closeMenu();
     scrollPage(0);
     if (pushState !== false) {
-      history.pushState(null, '', id === 'home' ? '/' : '/' + id);
+      history.pushState(null, '', urlOf(id));
     }
     if (moveFocus && id !== 'home') pane.focus({ preventScroll: true });
   }
@@ -1171,7 +1220,7 @@
 
   // Handle back/forward navigation
   window.addEventListener('popstate', function() {
-    var path = location.pathname.replace(/^\/|\/$/g, '') || 'home';
+    var path = pageAt();
     // The address is already right; loading it again keeps the entry and its place
     if ((path === 'home' || internalPages.indexOf(path) !== -1) && !document.getElementById(path)) { location.reload(); return; }
     showPage(path, false);
@@ -1186,14 +1235,14 @@
     if (redirectPath) {
       var cleanPath = redirectPath.replace(/^\/|\/$/g, '');
       if (internalPages.indexOf(cleanPath) !== -1) {
-        history.replaceState(null, '', '/' + cleanPath);
+        history.replaceState(null, '', urlOf(cleanPath));
         showPage(cleanPath, false);
         return;
       } else {
-        history.replaceState(null, '', '/');
+        history.replaceState(null, '', urlOf('home'));
       }
     }
-    var path = location.pathname.replace(/^\/|\/$/g, '') || 'home';
+    var path = pageAt();
     showPage(internalPages.indexOf(path) !== -1 ? path : 'home', false);
     var top = history.state && history.state.top, from = '';
     try {
@@ -1223,8 +1272,8 @@
     var emailRe = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     function messageFor(el) {
       var v = el.value.trim();
-      if (!v) return 'Please fill this in.';
-      if (el.type === 'email' && !emailRe.test(v)) return 'That email address doesn\u2019t look right.';
+      if (!v) return words.empty;
+      if (el.type === 'email' && !emailRe.test(v)) return words.badEmail;
       return '';
     }
     function check(el) {
@@ -1249,12 +1298,12 @@
         if (!check(el) && !firstBad) firstBad = el;
       });
       if (firstBad) {
-        setStatus('Please check the highlighted fields.', 'error');
+        setStatus(words.checkFields, 'error');
         firstBad.focus();
         return;
       }
       btn.disabled = true;
-      btn.textContent = 'Sending\u2026';
+      btn.textContent = words.sending;
       setStatus('', '');
       fetch(form.action, {
         method: 'POST',
@@ -1264,12 +1313,12 @@
         if (!r.ok) throw new Error('HTTP ' + r.status);
         form.reset();
         form.querySelectorAll('[aria-invalid]').forEach(function(el) { el.removeAttribute('aria-invalid'); });
-        setStatus('Thanks, your message was sent. I\u2019ll get back to you soon.', 'success');
+        setStatus(words.sent, 'success');
       }).catch(function() {
-        setStatus('Sorry, the message couldn\u2019t be sent. Please try again, or write to <a href="mailto:joseignacio@kempffsele.me">joseignacio@kempffsele.me</a>.', 'error');
+        setStatus(words.notSent + ' <a href="mailto:joseignacio@kempffsele.me">joseignacio@kempffsele.me</a>.', 'error');
       }).then(function() {
         btn.disabled = false;
-        btn.textContent = 'Submit';
+        btn.textContent = words.submit;
       });
     });
   })();

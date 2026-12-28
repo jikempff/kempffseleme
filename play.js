@@ -1,3 +1,7 @@
+// The toys speak the language of the page
+var ES = document.documentElement.lang === 'es';
+function say(en, es) { return ES ? es : en; }
+
 // three.js is fetched only when the play page opens, so other pages stay light
 var THREE_URL = 'https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.min.js';
 var THREE = null, threeLoading = null;
@@ -33,6 +37,14 @@ var isCoarse = function() { return window.matchMedia && window.matchMedia('(poin
 // Instructions are written for a mouse; say "tap" and "drag" on touch screens
 function forPointer(text) {
   if (!isCoarse()) return text;
+  if (ES) return text
+    .replace(/doble clic/g, 'doble toque')
+    .replace(/arrastra el control/g, 'arrastra arriba o abajo')
+    .replace(/mueve el cursor/g, 'arrastra')
+    .replace(/eje x:/g, 'arrastra a los lados:')
+    .replace(/eje y:/g, 'arriba y abajo:')
+    .replace(/haz clic o pulsa espacio/g, 'toca')
+    .replace(/haz clic/g, 'toca');
   return text
     .replace(/double-click/g, 'double-tap')
     .replace(/drag slider to/g, 'drag up or down to')
@@ -67,7 +79,7 @@ function openPlay() {
   if (renderer) { startToy(currentToy); return; }
   canvas = document.getElementById('play-canvas');
   if (!canvas) return;
-  setPlayState('loading', 'loading\u2026');
+  setPlayState('loading', say('loading\u2026', 'cargando\u2026'));
   loadThree().then(function() {
     if (!document.getElementById('play').classList.contains('active')) return;
     try {
@@ -75,10 +87,10 @@ function openPlay() {
       setPlayState('ready');
     } catch (err) {
       renderer = null;
-      setPlayState('error', 'this toy box needs WebGL, which isn\u2019t available here');
+      setPlayState('error', say('this toy box needs WebGL, which isn\u2019t available here', 'estos juguetes necesitan WebGL, que no está disponible aquí'));
     }
   }, function() {
-    setPlayState('error', 'couldn\u2019t load the toys \u00b7 check your connection and reopen play');
+    setPlayState('error', say('couldn\u2019t load the toys \u00b7 check your connection and reopen play', 'no se han podido cargar los juguetes \u00b7 comprueba la conexión y vuelve a abrir jugar'));
   });
 }
 var toys = [];
@@ -266,8 +278,21 @@ function setCamFrustum(cam, baseFrustum, aspect, mode) {
   cam.bottom = -f;
 }
 
-var toyNames = ['gridshell', 'bricks', 'shadows', 'wave', 'mesh', 'l-system', 'swarm', 'stack', 'isovist', 'voronoi', 'life', 'section'];
-var toyInstructions = [
+var toyNames = ES ? ['gridshell', 'ladrillos', 'sombras', 'ola', 'malla', 'sistema-l', 'enjambre', 'pila', 'isovista', 'voronoi', 'vida', 'sección'] : ['gridshell', 'bricks', 'shadows', 'wave', 'mesh', 'l-system', 'swarm', 'stack', 'isovist', 'voronoi', 'life', 'section'];
+var toyInstructions = ES ? [
+  'mueve el cursor para dar forma a la gridshell · doble clic para cambiar los apoyos',
+  'mueve el cursor para girar los ladrillos',
+  'eje x: acimut del sol · eje y: altura solar',
+  'mueve el cursor para crear olas',
+  'arrastra el control para ajustar la carga',
+  'haz clic para que crezca el árbol',
+  'mueve el cursor para atraer al enjambre',
+  'haz clic o pulsa espacio para colocar la losa',
+  'mueve el cursor para mirar alrededor · haz clic para otra planta',
+  'haz clic para añadir una célula · las células buscan el equilibrio',
+  'arrastra para dibujar · doble clic para reiniciar',
+  'mueve el cursor para situar el sol y el corte · haz clic para separar las plantas'
+] : [
   'move to shape the shell · double-click for new supports',
   'move cursor to rotate bricks',
   'x-axis: sun azimuth · y-axis: solar altitude',
@@ -307,7 +332,7 @@ function startToy(index) {
   if (prevLabel) prevLabel.textContent = toyNames[prev];
   if (titleEl) titleEl.textContent = toyNames[index];
   if (instrEl) instrEl.textContent = forPointer(toyInstructions[index]);
-  canvas.setAttribute('aria-label', 'Interactive drawing: ' + toyNames[index] + '. ' + toyInstructions[index] + '. Arrow keys move the cursor, Enter clicks.');
+  canvas.setAttribute('aria-label', say('Interactive drawing: ', 'Dibujo interactivo: ') + toyNames[index] + '. ' + toyInstructions[index] + say('. Arrow keys move the cursor, Enter clicks.', '. Las flechas mueven el cursor e Intro hace clic.'));
   if (sliderEl) { sliderEl.remove(); sliderEl = null; }
   toys[index]();
 }
@@ -776,7 +801,7 @@ function createRelaxMesh() {
   sliderEl.max = '100';
   sliderEl.value = '50';
   sliderEl.className = 'play-slider';
-  sliderEl.setAttribute('aria-label', 'Load');
+  sliderEl.setAttribute('aria-label', say('Load', 'Carga'));
   canvas.parentElement.appendChild(sliderEl);
   sliderEl.addEventListener('input', function() {
     load = sliderEl.value / 100;
@@ -1259,9 +1284,9 @@ function createStack() {
   }
 
   function updateText() {
-    var bestTxt = best ? ' · best ' + best : '';
-    if (over) setInstructions('height ' + score + bestTxt + ' · click to build again');
-    else setInstructions('height ' + score + bestTxt + ' · click or space to drop the slab');
+    var bestTxt = best ? say(' · best ', ' · récord ') + best : '';
+    if (over) setInstructions(say('height ', 'altura ') + score + bestTxt + say(' · click to build again', ' · haz clic para volver a construir'));
+    else setInstructions(say('height ', 'altura ') + score + bestTxt + say(' · click or space to drop the slab', ' · haz clic o pulsa espacio para soltar la losa'));
   }
 
   function place() {
@@ -1624,7 +1649,7 @@ function createIsovist() {
       lastText = now;
       // One module is 1.2 m
       var m2 = Math.abs(area) / 2 / (M * M) * 1.44;
-      setInstructions('visible area ' + Math.round(m2) + ' m² · move to look around · click for a new plan');
+      setInstructions(say('visible area ', 'área visible ') + Math.round(m2) + say(' m² · move to look around · click for a new plan', ' m² · mueve el cursor para mirar alrededor · haz clic para otra planta'));
     }
 
     setCamFrustum(cam, frustum, a2, 'fill');
@@ -1905,7 +1930,7 @@ function createLife() {
     var live = draw();
     if (now - lastText > 250) {
       lastText = now;
-      setInstructions('generation ' + generation + ' · ' + live + ' cells · drag to draw · double-click to reset');
+      setInstructions(say('generation ', 'generación ') + generation + ' · ' + live + say(' cells · drag to draw · double-click to reset', ' células · arrastra para dibujar · doble clic para reiniciar'));
     }
     footprintCam(cam, frustum, GRID_EXTENT, 60);
     resize();
@@ -2203,8 +2228,8 @@ function createSection() {
     if (now - lastText > 200) {
       lastText = now;
       var hours = 7 + (px + 1) / 2 * 12;
-      var cutTxt = cutY > (TOP + spread) * K ? 'no cut' : 'cut at +' + (cutY / K / FLOOR_H * 3.4).toFixed(1) + ' m';
-      setInstructions('sun ' + Math.floor(hours) + ':' + String(Math.floor((hours % 1) * 60)).padStart(2, '0') + ' · ' + cutTxt + (isCoarse() ? ' · drag to change' : '') + ' · click to explode · double-click for a new building');
+      var cutTxt = cutY > (TOP + spread) * K ? say('no cut', 'sin corte') : say('cut at +', 'corte a +') + say((cutY / K / FLOOR_H * 3.4).toFixed(1), (cutY / K / FLOOR_H * 3.4).toFixed(1).replace('.', ',')) + ' m';
+      setInstructions(say('sun ', 'sol ') + Math.floor(hours) + ':' + String(Math.floor((hours % 1) * 60)).padStart(2, '0') + ' · ' + cutTxt + (isCoarse() ? say(' · drag to change', ' · arrastra para cambiar') : '') + say(' · click to explode · double-click for a new building', ' · haz clic para separar las plantas · doble clic para otro edificio'));
     }
 
     footprintCam(cam, frustum, GRID_EXTENT * 1.12, TOP * K + spread * K * 0.5);

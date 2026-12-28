@@ -342,6 +342,9 @@
     .work-figure.half { grid-column: auto; }
     .work-figure a { display: block; }
     .work-figure img { width: 100%; height: auto; display: block; }
+    /* Colour scale of a drawing: the bar, then its two ends either side of the caption */
+    .work-scale { height: 10px; margin-top: 12px; }
+    .work-scale-ends { display: flex; justify-content: space-between; }
     .work-figure figcaption { margin-top: 8px; font-size: clamp(0.72rem, 0.85vw, 1rem); letter-spacing: 0.04em; color: var(--muted); }
     .tool { margin-bottom: clamp(56px, 7vw, 104px); }
     .tool h2 { font-size: clamp(1.3rem, 1.9vw, 2.2rem); font-weight: 500; letter-spacing: 0.04em; line-height: 1.25; }
@@ -1049,7 +1052,7 @@
       </article>
 
       <article class="tool">
-        <a class="tool-img" href="/mite/"><img src="/assets/portfolio/computation-mite-800.webp" srcset="/assets/portfolio/computation-mite-800.webp 800w, /assets/portfolio/computation-mite.webp 1800w" sizes="(max-width: 860px) 92vw, 55vw" width="1800" height="1294" loading="lazy" decoding="async" alt="Open Mite: two families of laths crossing on a catenoid, with their shadow"></a>
+        <a class="tool-img" href="/mite/"><img src="/assets/portfolio/computation-mite-800.webp" srcset="/assets/portfolio/computation-mite-800.webp 800w, /assets/portfolio/computation-mite.webp 2400w" sizes="(max-width: 860px) 92vw, 55vw" width="2400" height="1840" loading="lazy" decoding="async" alt="Open Mite: laths along the asymptotic lines of a 3-fold Enneper surface, with their shadow"></a>
         <div class="tool-row">
           <h2>mite</h2>
           <div class="work-text"><p>An open-source Grasshopper plugin for gridshells, written in C#. It reads the curvature of a surface, traces the nets that laths can follow, checks how far each lath has to bend and twist, and unrolls the pieces for cutting.</p><p>Mite is published on Food4Rhino and selected for the XERJ Corpus Hub. The same code also runs in the browser.</p>

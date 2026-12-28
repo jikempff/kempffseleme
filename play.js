@@ -1926,6 +1926,11 @@ function createLife() {
 // lit faces stay white, mid tones get one diagonal hatch, dark tones get cross-hatching.
 var drawKit = {
   pixelRatio: { value: 1 },
+  // Distance between the hatch lines in CSS pixels: finer on phones, where the drawing is smaller
+  spacing: function() {
+    var phone = drawKit.lowPower() && Math.min(window.innerWidth, window.innerHeight) <= 540;
+    return phone ? 3.5 : 6;
+  },
   lowPower: function() {
     return window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
   },
@@ -1936,7 +1941,7 @@ var drawKit = {
       clippingPlanes: opts.clip || null,
       polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1
     });
-    var floor = opts.floor || 0, spacing = opts.spacing || 6;
+    var floor = opts.floor || 0, spacing = opts.spacing || drawKit.spacing();
     m.onBeforeCompile = function(sh) {
       sh.uniforms.uFloor = { value: floor };
       sh.uniforms.uSpacing = { value: spacing };
@@ -1968,7 +1973,7 @@ var drawKit = {
     opts = opts || {};
     drawKit.pixelRatio.value = renderer.getPixelRatio();
     return new THREE.ShaderMaterial({
-      uniforms: { uSpacing: { value: opts.spacing || 6 }, uPR: drawKit.pixelRatio },
+      uniforms: { uSpacing: { value: opts.spacing || drawKit.spacing() }, uPR: drawKit.pixelRatio },
       vertexShader: 'void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
       fragmentShader: [
         'uniform float uSpacing; uniform float uPR;',

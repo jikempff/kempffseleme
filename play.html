@@ -342,6 +342,9 @@
     .work-figure.half { grid-column: auto; }
     .work-figure a { display: block; }
     .work-figure img { width: 100%; height: auto; display: block; }
+    /* Colour scale of a drawing: the bar, then its two ends either side of the caption */
+    .work-scale { height: 10px; margin-top: 12px; }
+    .work-scale-ends { display: flex; justify-content: space-between; }
     .work-figure figcaption { margin-top: 8px; font-size: clamp(0.72rem, 0.85vw, 1rem); letter-spacing: 0.04em; color: var(--muted); }
     .tool { margin-bottom: clamp(56px, 7vw, 104px); }
     .tool h2 { font-size: clamp(1.3rem, 1.9vw, 2.2rem); font-weight: 500; letter-spacing: 0.04em; line-height: 1.25; }
@@ -1267,6 +1270,6 @@
     });
   })();
 </script>
-<script type="module" src="/play.js?v=40" onerror="var t=document.getElementById('play-title');if(t)t.textContent='couldn\u2019t load the toys';"></script>
+<script type="module" src="/play.js?v=41" onerror="var t=document.getElementById('play-title');if(t)t.textContent='couldn\u2019t load the toys';"></script>
 </body>
 </html>

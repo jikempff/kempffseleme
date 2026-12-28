@@ -843,6 +843,19 @@
     @media (max-width: 540px) {
       .mobile-logo { display: block; }
       .hamburger { display: flex; }
+
+      /* White strip behind the logo and menu icon, so scrolled text never shows through */
+      .shell:not(.home-mode):not(.play-mode) > header::before {
+        content: '';
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: calc(env(safe-area-inset-top, 0px) + 78px);
+        background: var(--bg);
+        z-index: 90;
+        pointer-events: none;
+      }
       .sidebar {
         position: fixed;
         top: 0;
@@ -1047,9 +1060,9 @@
         <div class="work-text"><p>Casas Vivas de Árboles is a long-standing project developed by the Argentinean couple Alberto and Loly Polkonsnik, focused on designing buildings primarily supported by living trees.</p><p>This research analyses four selected buildings. An interest in their construction processes and current condition led to a speculative outlook exploring two possible futures: one utopian and one dystopian. For each case, a computer-generated model was developed and complemented with 2D drawings to document its present state.</p></div>
       </div>
       <div class="work-figures">
-        <figure class="work-figure"><a href="/assets/portfolio/casas-vivas-futures.webp" target="_blank" rel="noopener"><img src="/assets/portfolio/casas-vivas-futures-800.webp" srcset="/assets/portfolio/casas-vivas-futures-800.webp 800w, /assets/portfolio/casas-vivas-futures.webp 1700w" sizes="(max-width: 860px) 92vw, 55vw" width="1700" height="1880" loading="lazy" decoding="async" alt="casas vivas: current state, dystopian future and utopian future"><span class="sr-only"> (full size, opens in a new tab)</span></a><figcaption>Current state, dystopian future and utopian future</figcaption></figure>
-        <figure class="work-figure"><a href="/assets/portfolio/casas-vivas-development.webp" target="_blank" rel="noopener"><img src="/assets/portfolio/casas-vivas-development-800.webp" srcset="/assets/portfolio/casas-vivas-development-800.webp 800w, /assets/portfolio/casas-vivas-development.webp 1500w" sizes="(max-width: 860px) 92vw, 55vw" width="1500" height="2114" loading="lazy" decoding="async" alt="casas vivas: the buildings’ development over time"><span class="sr-only"> (full size, opens in a new tab)</span></a><figcaption>The buildings’ development over time</figcaption></figure>
-        <figure class="work-figure"><a href="/assets/portfolio/casas-vivas-drawings.webp" target="_blank" rel="noopener"><img src="/assets/portfolio/casas-vivas-drawings-800.webp" srcset="/assets/portfolio/casas-vivas-drawings-800.webp 800w, /assets/portfolio/casas-vivas-drawings.webp 2000w" sizes="(max-width: 860px) 92vw, 55vw" width="2000" height="1771" loading="lazy" decoding="async" alt="casas vivas: the four buildings"><span class="sr-only"> (full size, opens in a new tab)</span></a><figcaption>The four buildings</figcaption></figure>
+        <figure class="work-figure"><a href="/assets/portfolio/casas-vivas-futures.webp" target="_blank" rel="noopener"><img src="/assets/portfolio/casas-vivas-futures-800.webp" srcset="/assets/portfolio/casas-vivas-futures-800.webp 800w, /assets/portfolio/casas-vivas-futures-1600.webp 1600w, /assets/portfolio/casas-vivas-futures.webp 2550w" sizes="(max-width: 860px) 92vw, 55vw" width="2550" height="2820" loading="lazy" decoding="async" alt="casas vivas: current state, dystopian future and utopian future"><span class="sr-only"> (full size, opens in a new tab)</span></a><figcaption>Current state, dystopian future and utopian future</figcaption></figure>
+        <figure class="work-figure"><a href="/assets/portfolio/casas-vivas-development.webp" target="_blank" rel="noopener"><img src="/assets/portfolio/casas-vivas-development-800.webp" srcset="/assets/portfolio/casas-vivas-development-800.webp 800w, /assets/portfolio/casas-vivas-development-1600.webp 1600w, /assets/portfolio/casas-vivas-development.webp 2250w" sizes="(max-width: 860px) 92vw, 55vw" width="2250" height="3171" loading="lazy" decoding="async" alt="casas vivas: the buildings’ development over time"><span class="sr-only"> (full size, opens in a new tab)</span></a><figcaption>The buildings’ development over time</figcaption></figure>
+        <figure class="work-figure"><a href="/assets/portfolio/casas-vivas-drawings.webp" target="_blank" rel="noopener"><img src="/assets/portfolio/casas-vivas-drawings-800.webp" srcset="/assets/portfolio/casas-vivas-drawings-800.webp 800w, /assets/portfolio/casas-vivas-drawings-1600.webp 1600w, /assets/portfolio/casas-vivas-drawings.webp 3000w" sizes="(max-width: 860px) 92vw, 55vw" width="3000" height="2656" loading="lazy" decoding="async" alt="casas vivas: the four buildings"><span class="sr-only"> (full size, opens in a new tab)</span></a><figcaption>The four buildings</figcaption></figure>
       </div>
       <a class="work-next" href="/portfolio/uru-uru" data-page="portfolio/uru-uru"><span class="work-sub">next project</span><span class="work-next-name">uru-uru <span aria-hidden="true">&rarr;</span></span></a>
     </section>

@@ -843,6 +843,19 @@
     @media (max-width: 540px) {
       .mobile-logo { display: block; }
       .hamburger { display: flex; }
+
+      /* White strip behind the logo and menu icon, so scrolled text never shows through */
+      .shell:not(.home-mode):not(.play-mode) > header::before {
+        content: '';
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: calc(env(safe-area-inset-top, 0px) + 78px);
+        background: var(--bg);
+        z-index: 90;
+        pointer-events: none;
+      }
       .sidebar {
         position: fixed;
         top: 0;

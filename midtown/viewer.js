@@ -4,7 +4,7 @@ import { observers, sky, rays, maker, search, floorArea, areaOf } from './sky.js
 
 const $=i=>document.getElementById(i), V=(x,y,z)=>new THREE.Vector3(x,y,z);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const INK='#0a0a0a', GREY='#c4c4c4', DATA='data/', VER='?v=2', PINK='#ff00b1', CYAN='#30d6ff', GREEN='#3de059', ORANGE='#ff8000';
+const INK='#0a0a0a', GREY='#c4c4c4', DATA='data/', VER='?v=3', PINK='#ff00b1', CYAN='#30d6ff', GREEN='#3de059', ORANGE='#ff8000';
 // A is the area on screen, L its lots, B the buildings around them, cur the open lot (null on the map).
 let AREAS=[], A=null, L=[], B=null, cur=null, cut=null, pick=null, metric=false, tags=[], files={};
 const on=k=>$('l-'+k).checked, HATCH=[INK,GREEN], tone=d=>d.s===1?CYAN:HATCH[d.rule||0];

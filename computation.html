@@ -389,6 +389,16 @@
     .rows > div { display: grid; grid-template-columns: minmax(140px, 1fr) 2.4fr; gap: 4px clamp(12px, 3vw, 48px); padding: clamp(12px, 1.3vw, 20px) 0; border-bottom: 1px solid var(--line); font-size: clamp(0.88rem, 1vw, 1.15rem); line-height: 1.6; }
     .rows dt { font-weight: 500; }
     .rows dt span { display: block; font-weight: 400; color: var(--muted); font-size: 0.88em; letter-spacing: 0.04em; }
+
+    /* ── Cota ── */
+    .chain{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(20px,3vw,48px);align-items:stretch}
+    .chain figure{margin:0;display:flex;flex-direction:column;justify-content:space-between;gap:16px;border-top:1px solid var(--fg);padding-top:16px}
+    .chain blockquote{margin:0;font-size:clamp(1.05rem,1.5vw,1.6rem);line-height:1.4;font-weight:500}
+    .chain figcaption{font-size:.88rem;color:var(--muted);line-height:1.5}
+    .chain dl{margin:0;font-size:clamp(.92rem,1.05vw,1.15rem)}.chain dl div{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid var(--line)}
+    .chain dt{color:var(--muted)}.chain dd{margin:0;text-align:right}.chain svg{width:100%;height:auto;max-width:340px;display:block}
+    .after{margin-top:14px}
+    @media(max-width:860px){.chain{grid-template-columns:minmax(0,1fr)}}
     .work-next { display: block; margin-top: clamp(40px, 5vw, 72px); padding-top: clamp(20px, 2.4vw, 32px); border-top: 1px solid var(--line); color: var(--fg); text-decoration: none; }
     .work-next-name { font-weight: 500; font-size: clamp(1.1rem, 1.5vw, 1.8rem); transition: color 0.2s ease; }
 
@@ -1063,6 +1073,7 @@
       <a href="/cv" id="nav-cv" data-page="cv">resume</a>
       <a href="/portfolio" id="nav-portfolio" data-page="portfolio">portfolio</a>
       <a href="/computation" id="nav-computation" data-page="computation" aria-current="page">computation</a>
+      <a href="/cota" id="nav-cota" data-page="cota">cota</a>
       <a href="/writings" id="nav-writings" data-page="writings">writings</a>
       <a href="https://andeo.app/" target="_blank" rel="noopener">andeo<span class="sr-only"> (opens in a new tab)</span></a>
       <a href="/mite/">mite</a>
@@ -1155,7 +1166,7 @@
 <script>
   // Everything the script itself says. Strict JSON: pages.py translates it for /es
   const words = {
-    "titles": { "bio": "bio", "cv": "resume", "writings": "writings", "play": "play", "contact": "contact", "portfolio": "portfolio", "computation": "computation" },
+    "titles": { "bio": "bio", "cv": "resume", "writings": "writings", "play": "play", "contact": "contact", "portfolio": "portfolio", "computation": "computation", "cota": "cota" },
     "menu": "Menu",
     "closeMenu": "Close menu",
     "empty": "Please fill this in.",
@@ -1172,7 +1183,7 @@
   const urlOf = id => root + '/' + (id === 'home' ? '' : id);
   const pageAt = () => location.pathname.slice(root.length).replace(/^\/|\/$/g, '') || 'home';
   const projects = {'super-man': 'super m.a.n.', 'scoring-the-sky': 'scoring the sky', 'morphogenetic-midtown': 'morphogenetic midtown', 'iberian-pavilion': 'iberian pavilion + italo-iberian foundation', 'asymptotic-gridshells': 'asymptotic gridshells', 'mnau': 'mnau', 'casas-vivas': 'casas vivas', 'uru-uru': 'uru-uru', 'eixo-atlantico': 'eixo atlántico', 'travesy': 'travesy', 'glasshouse': 'glasshouse'};
-  const internalPages = ['bio', 'portfolio', 'computation', 'writings', 'play', 'cv', 'contact'];
+  const internalPages = ['bio', 'portfolio', 'computation', 'cota', 'writings', 'play', 'cv', 'contact'];
   const pageTitles = Object.assign({ home: '' }, words.titles);
   Object.keys(projects).forEach(p => { internalPages.push('portfolio/' + p); pageTitles['portfolio/' + p] = projects[p]; });
   const siteTitle = 'kempff/seleme';

@@ -4,7 +4,7 @@ import { observers, sky, rays, maker, search, floorArea, areaOf } from './sky.js
 
 const $=i=>document.getElementById(i), V=(x,y,z)=>new THREE.Vector3(x,y,z);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const INK='#0a0a0a', GREY='#c4c4c4', DATA='data/', VER='?v=1', PINK='#ff00b1', CYAN='#30d6ff', GREEN='#3de059', ORANGE='#ff8000';
+const INK='#0a0a0a', GREY='#c4c4c4', DATA='data/', VER='?v=2', PINK='#ff00b1', CYAN='#30d6ff', GREEN='#3de059', ORANGE='#ff8000';
 // A is the area on screen, L its lots, B the buildings around them, cur the open lot (null on the map).
 let AREAS=[], A=null, L=[], B=null, cur=null, cut=null, pick=null, metric=false, tags=[], files={};
 const on=k=>$('l-'+k).checked, HATCH=[INK,GREEN], tone=d=>d.s===1?CYAN:HATCH[d.rule||0];
@@ -222,6 +222,10 @@ function sayCut(){const d=cur,z=Math.min(cut*storey(),on('env')?1e9:mass().cap),
 function range(reset){const max=Math.max(1,on('env')&&cur.top?Math.floor(cur.sl[cur.sl.length-1][1]/storey()+.001):Math.ceil(mass().cap/storey()-.01));const atTop=cut>=+$('cut').max;$('cut').max=max;if(reset||atTop||cut>max)cut=max;$('cut').value=cut;sayCut()}
 const bars=(l,full)=>{l=l.filter(x=>x[1]);const m=full||Math.max(...l.map(x=>x[1]));return l.map(([t,v,s,c])=>`<div class="bar"><div><span>${t}</span><b>${s}</b></div><i class="${c}" style="width:${v/m*100}%"></i></div>`).join('')};
 const say=([k,...a])=>{let s=A.text[k];a.forEach((v,i)=>s=s.replace(`{${i}}`,v));return esc(s)};
+// The articles behind a lot: wording and links come from the area, the figures from the lot. {0:ft} and {0:sq} follow the units switch.
+const lawful=([k,...a])=>{const [s,refs]=A.law.text[k],own=refs||a[a.length-1];
+  return `<li>${esc(s).replace(/\{(\d)(?::(ft|sq))?\}/g,(m,i,u)=>u==='ft'?len(a[i]):u==='sq'?area(a[i]):esc(a[i]))} <span class="art">${own.map(r=>`<a href="${esc(A.law.url[r])}" target="_blank" rel="noopener">${esc(A.law.short)} ${esc(r)}</a>`).join(' ')}</span></li>`};
+const law=d=>d.law&&A.law?`<h2>the law behind it</h2><p>The rules coded for this lot, with their articles in the ${esc(A.law.name)}. Some only matter above the height where the floor area runs out.</p><ul class="law">${d.law.map(lawful).join('')}</ul><p class="quiet">No person has checked these rules yet. Articles read on ${esc(A.law.read)}, and each link opens the official text.</p>`:'';
 const list=l=>`<ul>${l.map(x=>`<li>${x}</li>`).join('')}</ul>`;
 const SIGN=['pen','pen','none'], WORD=['Calculated','Calculated, check the note','Not calculated'];
 const key=(s,c)=>`<i class="sign ${SIGN[s]}" style="--rule:${c}"></i>`;
@@ -239,7 +243,7 @@ function panel(){
     if(d.s<2)h+=`<div class="big"><div><b>${len(d.cap)}</b>height when the ${d.full?'envelope':'floor area'} runs out</div><div><b>${area(d.allow)}</b>allowed floor area, FAR ${(d.allow/d.area).toFixed(1)}</div></div>
 ${d.obs?'<div id="skybox"></div>':''}
 <h2>floor area</h2>${bars([['Allowed by the coded rules',d.allow,area(d.allow),'allow'],[`Built today${d.year?` (${d.year})`:''}`,d.built,area(d.built||0),'today']])}<p class="quiet">${d.built?(over>0?`Today’s building has ${area(over)} more than the coded rules allow.`:`${area(-over)} of the allowance is unused.`)+' The city records gross area, and zoning counts less than gross.':'The city records no floor area here today.'}</p>
-<h2>height</h2>${bars([[d.full?'Envelope is full':'Floor area runs out',d.cap,len(d.cap),'allow'],['Roof today',roof,len(roof),'today'],['Legal envelope closes',d.top,len(d.top||0),'legal']])}`;
+<h2>height</h2>${bars([[d.full?'Envelope is full':'Floor area runs out',d.cap,len(d.cap),'allow'],['Roof today',roof,len(roof),'today'],['Legal envelope closes',d.top,len(d.top||0),'legal']])}${law(d)}`;
     else if(d.built)h+=`<p>${area(d.built)} stand here today${d.year?`, from ${d.year}`:''}${roof?`, with the roof at ${len(roof)}`:''}.</p>`;
     h+=`<p class="quiet">${zoning(d)?zoning(d)+', ':''}${d.area?`lot of ${area(d.area)}, `:''}${esc(A.idname)} ${esc(d.id)}.${d.day?` This massing scores ${Math.round(d.day)}% daylight. The alternative daylight route asks for 75%.`:''}</p>`;
     $('one').innerHTML=h;if(d.obs)saySky();if(d.sl)range(false)

@@ -389,6 +389,16 @@
     .rows > div { display: grid; grid-template-columns: minmax(140px, 1fr) 2.4fr; gap: 4px clamp(12px, 3vw, 48px); padding: clamp(12px, 1.3vw, 20px) 0; border-bottom: 1px solid var(--line); font-size: clamp(0.88rem, 1vw, 1.15rem); line-height: 1.6; }
     .rows dt { font-weight: 500; }
     .rows dt span { display: block; font-weight: 400; color: var(--muted); font-size: 0.88em; letter-spacing: 0.04em; }
+
+    /* ── Cota ── */
+    .chain{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(20px,3vw,48px);align-items:stretch}
+    .chain figure{margin:0;display:flex;flex-direction:column;justify-content:space-between;gap:16px;border-top:1px solid var(--fg);padding-top:16px}
+    .chain blockquote{margin:0;font-size:clamp(1.05rem,1.5vw,1.6rem);line-height:1.4;font-weight:500}
+    .chain figcaption{font-size:.88rem;color:var(--muted);line-height:1.5}
+    .chain dl{margin:0;font-size:clamp(.92rem,1.05vw,1.15rem)}.chain dl div{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid var(--line)}
+    .chain dt{color:var(--muted)}.chain dd{margin:0;text-align:right}.chain svg{width:100%;height:auto;max-width:340px;display:block}
+    .after{margin-top:14px}
+    @media(max-width:860px){.chain{grid-template-columns:minmax(0,1fr)}}
     .work-next { display: block; margin-top: clamp(40px, 5vw, 72px); padding-top: clamp(20px, 2.4vw, 32px); border-top: 1px solid var(--line); color: var(--fg); text-decoration: none; }
     .work-next-name { font-weight: 500; font-size: clamp(1.1rem, 1.5vw, 1.8rem); transition: color 0.2s ease; }
 
@@ -1063,6 +1073,7 @@
       <a href="/es/cv" id="nav-cv" data-page="cv">cv</a>
       <a href="/es/portfolio" id="nav-portfolio" data-page="portfolio">portafolio</a>
       <a href="/es/computation" id="nav-computation" data-page="computation">computación</a>
+      <a href="/es/cota" id="nav-cota" data-page="cota">cota</a>
       <a href="/es/writings" id="nav-writings" data-page="writings">textos</a>
       <a href="https://andeo.app/" target="_blank" rel="noopener">andeo<span class="sr-only"> (se abre en una pestaña nueva)</span></a>
       <a href="/mite/">mite</a>
@@ -1446,6 +1457,51 @@
       </article>
     </section>
 
+    <section class="page" id="cota" aria-label="Cota">
+      <h1 class="cv-name">cota</h1>
+      <div class="work-text tool-lead"><p>Cota convierte la normativa urbanística en geometría. Cada regla se escribe una sola vez, con el artículo del que sale. Después, un mismo motor lee las reglas de cada ciudad y dibuja lo que permiten en parcelas reales.</p></div>
+      <article class="tool">
+        <div class="chain">
+          <figure><blockquote cite="https://zr.planning.nyc.gov/article-viii/chapter-1/81-83">«Por encima de 125 pies de altura, la fachada a calle se retranqueará al menos 10 pies de la alineación.»</blockquote><figcaption>El artículo, traducido: <a class="text-link" href="https://zr.planning.nyc.gov/article-viii/chapter-1/81-83" target="_blank" rel="noopener">Zoning Resolution de Nueva York, 81-83<span class="sr-only"> (se abre en una pestaña nueva)</span></a></figcaption></figure>
+          <figure><dl><div><dt>tipo</dt><dd>retranqueo</dd></div>
+          <div><dt>calle</dt><dd>Quinta Avenida</dd></div>
+          <div><dt>por encima de</dt><dd>125 pies</dd></div>
+          <div><dt>distancia</dt><dd>10 pies</dd></div>
+          <div><dt>artículo</dt><dd>81-83</dd></div>
+          <div><dt>revisado</dt><dd>todavía no</dd></div></dl><figcaption>La regla, tal como la lee el motor</figcaption></figure>
+          <figure><svg viewBox="0 0 260 230" role="img" aria-label="Sección de un edificio en la Quinta Avenida: la fachada sube 125 pies sobre la alineación y después el edificio se retranquea 10 pies">
+            <defs><pattern id="h" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0V6" stroke="#0a0a0a" stroke-width="1"/></pattern></defs>
+            <path d="M100 200V75H120V14H230V200Z" fill="url(#h)" stroke="#0a0a0a" stroke-width="2"/>
+            <path d="M8 200H252" stroke="#0a0a0a" stroke-width="2"/><path d="M100 75V14" stroke="#ff00b1" stroke-width="2" stroke-dasharray="5 4"/>
+            <path d="M100 44H120M100 39V49M120 39V49" stroke="#ff00b1" stroke-width="2"/><path d="M80 75V200M75 75H85M75 200H85" stroke="#0a0a0a" stroke-width="1.2"/>
+            <g font-family="Sohne, Helvetica, Arial, sans-serif" font-size="14" fill="#0a0a0a"><text x="92" y="49" text-anchor="end">10 pies</text><text x="70" y="142" text-anchor="end">125 pies</text><text x="8" y="220">Quinta Avenida</text></g></svg><figcaption>La forma que deja</figcaption></figure>
+        </div>
+      </article>
+      <article class="tool">
+        <a class="tool-img" href="/midtown/"><img src="/assets/portfolio/computation-midtown-800.webp" srcset="/assets/portfolio/computation-midtown-800.webp 800w, /assets/portfolio/computation-midtown.webp 1800w" sizes="(max-width: 860px) 92vw, 55vw" width="1800" height="1473" loading="lazy" decoding="async" alt="Abrir Midtown envelopes: una posible torre en el 510 de Madison Avenue, con las vistas abiertas y bloqueadas del cielo desde la calle"></a>
+        <div class="tool-row"><h2>midtown envelopes</h2>
+          <div class="work-text"><p>Lo que las normas permiten en 1.428 parcelas de Midtown Manhattan, junto al edificio que hay hoy. Cada parcela calculada muestra sus reglas, y cada regla enlaza a su artículo.</p>
+          <div class="tool-links"><a class="cv-download" href="/midtown/">Abrir la herramienta 3D (en inglés)</a><a class="text-link" href="/es/portfolio/scoring-the-sky" data-page="portfolio/scoring-the-sky">Sobre la tesis</a></div></div></div>
+      </article>
+      <article class="tool"><h2>ciudades</h2>
+        <dl class="rows"><div><dt>Nueva York <span>834.758 parcelas</span></dt><dd>La ciudad entera. Reglas de los distritos generales y de algunos de los especiales.</dd></div>
+          <div><dt>Japón <span>178.705 parcelas</span></dt><dd>Una zona de muestra en cada uno de 225 municipios, con la ley nacional de edificación.</dd></div>
+          <div><dt>Países Bajos <span>76.305 parcelas</span></dt><dd>Zonas de muestra en 52 ciudades, con las áreas edificables y las alturas de los planes municipales.</dd></div>
+          <div><dt>Nueva Gales del Sur <span>41.988 parcelas</span></dt><dd>Zonas de muestra en torno a 22 centros, de Sídney a Newcastle y Wollongong.</dd></div>
+          <div><dt>Francia <span>19.053 parcelas</span></dt><dd>Zonas de muestra en París, Lyon, Estrasburgo, Grenoble, Reims, Nantes y Montpellier.</dd></div>
+          <div><dt>Canadá <span>11.282 parcelas</span></dt><dd>Zonas de muestra en Toronto y Vancouver.</dd></div>
+          <div><dt>Washington D. C. <span>6.607 parcelas</span></dt><dd>Una zona de muestra.</dd></div>
+          <div><dt>Helsinki <span>5.635 parcelas</span></dt><dd>Una zona de muestra.</dd></div>
+          <div><dt>Singapur <span>1.900 parcelas</span></dt><dd>Una zona de muestra.</dd></div></dl>
+        <div class="work-text after"><p>Parcelas calculadas hasta ahora, diciembre de 2026.</p></div>
+      </article>
+      <article class="tool"><h2>leer con cuidado</h2>
+        <dl class="rows"><div><dt>Sin revisar</dt><dd>Ninguna persona ha revisado todavía las reglas codificadas línea por línea.</dd></div>
+        <div><dt>Incompleto</dt><dd>Donde falta una regla, la parcela lleva una nota que lo dice. Fuera de Nueva York, la mayoría la tiene.</dd></div>
+        <div><dt>Un estudio</dt><dd>Estos resultados no son asesoramiento urbanístico.</dd></div></dl>
+      </article>
+    </section>
+
     <section class="page" id="cv" aria-label="CV">
       <div class="cv-page">
 
@@ -1818,7 +1874,8 @@
           "play": "juegos",
           "contact": "contacto",
           "portfolio": "portafolio",
-          "computation": "computación"
+          "computation": "computación",
+          "cota": "cota"
       },
       "menu": "Menú",
       "closeMenu": "Cerrar menú",
@@ -1836,7 +1893,7 @@
   const urlOf = id => root + '/' + (id === 'home' ? '' : id);
   const pageAt = () => location.pathname.slice(root.length).replace(/^\/|\/$/g, '') || 'home';
   const projects = {'super-man': 'super m.a.n.', 'scoring-the-sky': 'scoring the sky', 'morphogenetic-midtown': 'morphogenetic midtown', 'iberian-pavilion': 'iberian pavilion + italo-iberian foundation', 'asymptotic-gridshells': 'asymptotic gridshells', 'mnau': 'mnau', 'casas-vivas': 'casas vivas', 'uru-uru': 'uru-uru', 'eixo-atlantico': 'eixo atlántico', 'travesy': 'travesy', 'glasshouse': 'glasshouse'};
-  const internalPages = ['bio', 'portfolio', 'computation', 'writings', 'play', 'cv', 'contact'];
+  const internalPages = ['bio', 'portfolio', 'computation', 'cota', 'writings', 'play', 'cv', 'contact'];
   const pageTitles = Object.assign({ home: '' }, words.titles);
   Object.keys(projects).forEach(p => { internalPages.push('portfolio/' + p); pageTitles['portfolio/' + p] = projects[p]; });
   const siteTitle = 'kempff/seleme';

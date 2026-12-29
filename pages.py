@@ -22,6 +22,7 @@ TEXT = {
     'cv': f'Resume of {AUTHOR}, licensed architect at Foster + Partners in Madrid, with an MSc in Architectural Computation from the Bartlett, UCL.',
     'portfolio': f'Projects by {AUTHOR}: museums, pavilions, zoning and daylight in Midtown Manhattan, and asymptotic gridshells.',
     'computation': f'Computational design by {AUTHOR}: zoning and daylight in 3D, Mite for gridshells in Grasshopper, evolutionary search and BIM.',
+    'cota': f'Zoning rules turned into geometry by {AUTHOR}: what the law allows on real lots in New York, Japan, Europe and beyond, with the article behind each rule.',
     'writings': f'Theses and essays by {AUTHOR} on architecture and computation, to read online.',
     'play': f'Small interactive 3D toys by {AUTHOR}, to play with in the browser.',
     'contact': f'Write to {AUTHOR}, architect in Madrid.',

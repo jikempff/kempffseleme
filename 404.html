@@ -15,7 +15,7 @@
       var es = /^\/es(\/|$)/.test(path) ? '/es' : '';
       if (es) document.documentElement.lang = 'es';
       path = path.slice(es.length);
-      if (/^\/(bio|cv|computation|writings|play|contact|portfolio(\/(super-man|scoring-the-sky|morphogenetic-midtown|iberian-pavilion|asymptotic-gridshells|mnau|casas-vivas|uru-uru|eixo-atlantico|travesy|glasshouse))?)$/.test(path)) {
+      if (/^\/(bio|cv|computation|cota|writings|play|contact|portfolio(\/(super-man|scoring-the-sky|morphogenetic-midtown|iberian-pavilion|asymptotic-gridshells|mnau|casas-vivas|uru-uru|eixo-atlantico|travesy|glasshouse))?)$/.test(path)) {
         location.replace(es + '/?p=' + path + location.hash);
       }
     })();
@@ -89,6 +89,7 @@
       <a href="/cv" data-es="cv">resume</a>
       <a href="/portfolio" data-es="portafolio">portfolio</a>
       <a href="/computation" data-es="computación">computation</a>
+      <a href="/cota" data-es="cota">cota</a>
       <a href="/writings" data-es="textos">writings</a>
       <a href="/play" data-es="juegos">play</a>
       <a href="/contact" data-es="contacto">contact</a>

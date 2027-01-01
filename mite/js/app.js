@@ -4,6 +4,7 @@
 import { Kernel } from './kernel.js';
 import { Viewer } from './viewer.js';
 import { Color as THREE_COLOR } from 'three';
+import { netWords, keyButtons } from './key.js';
 import { diverging, sequential, utilizationColor, legendGradient, legendTicks, UTIL_STOPS } from './colormaps.js';
 import { Loft } from './loft.js';
 import { readMeshFile } from './loaders.js';
@@ -14,6 +15,7 @@ import { CONTROLS, EXAMPLES, encodeDesign, decodeDesign, setControl } from './de
 import { History } from './history.js';
 import { radioGroups, listbox, modelKeys } from './a11y.js';
 import { sameGrid, surfaceFinder } from './carry.js';
+import { between, ease, easeBack } from './motion.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -71,6 +73,8 @@ const S = {
   history: new History(), fitted: null, cameraHome: null, addressDue: false,
   surface: null, // what S.vertices is a mesh of: a shape's name or the visitor's file
   show: 'net', // what the model shows: the net or one of the results (showResult)
+  kinShown: 0, kinAt: 0, // the state of the motion whose figures are shown, and where between the states the model is
+  want: null, left: null, // results the last net had, to be solved again on the new one, and the one a net setting is about to replace (follow)
   era: 0, solved: {}, took: {}, liveMs: 1500, // the settings each result was solved with, how long that took, and what still counts as immediate (refresh)
 };
 
@@ -389,19 +393,19 @@ async function traceNet() {
   $('famB-row').classList.toggle('hidden', ['geodesic', 'streamMax', 'streamMin', 'isocurves'].includes(S.net));
   clearNetDecor();
   if (S.net === 'none') {
-    v.clearCurves(); v.clearOverlay('ends'); S.netData = null;
+    v.clearCurves(); v.clearOverlay('ends'); S.netData = null; showKey();
     $('net-stats').textContent = ''; $('net-warn').classList.add('hidden'); $('hud-net').textContent = ''; $('quality').classList.add('hidden'); $('spacing-count').textContent = '';
     $('end-legend')?.classList.add('hidden');
     await updateSeedHandle(); updateRecipe(); return;
   }
   if (!S.stats || S.loading) return; // the pending shape load traces the net itself
-  const gen = S.gen;
+  const gen = S.gen, era = S.era; // a later trace of the same surface makes this one void too
   if (!v.carried) v.ghostCurves(true);
   await withBusy('tracing…', async () => {
     let d;
     try { d = await K('net', S.net, netOptions()); }
-    catch (e) { if (gen !== S.gen) return; $('net-warn').textContent = String(e.message || e); $('net-warn').classList.remove('hidden'); v.clearCurves(); return; }
-    if (gen !== S.gen) return;
+    catch (e) { if (gen !== S.gen || era !== S.era) return; $('net-warn').textContent = String(e.message || e); $('net-warn').classList.remove('hidden'); v.clearCurves(); return; }
+    if (gen !== S.gen || era !== S.era) return;
     S.netData = d;
     const showG = !!d.web && $('diagonals').checked && d.g?.length > 0;
     await K('useDiagonals', showG);
@@ -423,6 +427,7 @@ async function traceNet() {
     if ($('colorutil').checked || $('solid').checked) await runLathAll();
     if ($('panels').checked && !$('panels-row').classList.contains('hidden')) await runPanels(false);
     updateRecipe();
+    if (gen === S.gen && era === S.era) await follow();
   });
 }
 
@@ -569,25 +574,57 @@ function showResult(kind) {
     }
   }
   if (was !== kind) $('hud-hover').textContent = '';
-  showSwitch(); markOld(); updateExports();
+  showSwitch(); showKey(); markOld(); updateExports();
   if (S.busy <= 0) describeModel();
+}
+
+/** The key names the family colours, so it is there while the laths wear them: not under strain, stress or an empty net. */
+function showKey() {
+  const f = currentFamilies(), had = document.activeElement?.dataset?.fam;
+  const painted = S.show === 'structure' || (S.show === 'motion' && S.kinColour !== 'off') || (S.show === 'net' && !!S.lathUtil && $('colorutil').checked);
+  $('key').classList.toggle('hidden', !S.netData || painted);
+  const green = { seed: seedRelevant(), start: seedRelevant() && !directionRelevant(), knob: directionRelevant() }; // the help lists only what this net has
+  $('help').querySelectorAll('[data-help]').forEach((e) => e.classList.toggle('hidden', !green[e.dataset.help]));
+  if (!S.netData) { $('help-what').textContent = ''; return; }
+  $('key-fams').innerHTML = keyButtons([['A', f.a], ['B', f.b], ['G', f.g]].map(([id, c]) => ({ id, count: c.length, on: $('fam' + id).checked })), S.net === 'isocurves' ? 'curve' : 'lath');
+  if (had) $('key-fams').querySelector(`[data-fam=${had}]`)?.focus({ preventScroll: true }); // the button just pressed was drawn anew
+  $('key-what').textContent = netWords(S.net, { diagonals: f.g.length > 0, pieces: S.show === 'pieces' });
+  $('help-what').textContent = netWords(S.net, { diagonals: f.g.length > 0 });
+}
+
+function showHelp(on) {
+  const held = $('help').contains(document.activeElement);
+  $('help').classList.toggle('hidden', !on); $('stage').classList.toggle('helping', on);
+  $('help-open').setAttribute('aria-expanded', on ? 'true' : 'false');
+  if (!on && held) $('help-open').focus({ preventScroll: true });
 }
 
 /** The switch over the model: there once a result is, with the ones that are computed. */
 function showSwitch() {
-  const kinds = Object.keys(RESULTS).filter(hasResult);
+  const kinds = Object.keys(RESULTS).filter((k) => hasResult(k) || (k !== 'net' && isPending(k)));
   $('shown').classList.toggle('hidden', kinds.length < 2);
+  $('player').classList.toggle('hidden', S.show !== 'motion'); $('stage').classList.toggle('moving', S.show === 'motion');
   $('shown').querySelectorAll('button').forEach((b) => {
     const on = b.dataset.show === S.show;
     b.classList.toggle('hidden', !kinds.includes(b.dataset.show)); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
   });
 }
 
-/** Results belong to the laths they were computed on: when those change they go, from the panel and from the model. */
+/**
+ * Results belong to the laths they were computed on: when those change they go, from the panel and from the model.
+ * What there was is remembered while the shape stays the same, so that the new laths can have it too (follow).
+ */
 function dropResults() {
   stopKinetics();
   S.era++; // a solve still under way on the old laths is discarded when it lands
-  S.pieces = null; S.frame = null; S.kin = null; S.kit = null; S.show = 'net'; S.took = {};
+  const same = S.solvedOn === S.shape, had = Object.keys(SOLVES).filter((k) => SOLVES[k].result()), was = same ? S.want : null;
+  if (!same) S.took = {};
+  if (same && (had.length || was)) {
+    const show = S.show !== 'net' ? S.show : S.left || was?.show || null;
+    S.want = { kinds: new Set([...had, ...(was?.kinds || [])]), show, fold: S.kin ? S.kinShown / Math.max(1, S.kin.states.length - 1) : was?.fold ?? 1 };
+  } else S.want = null;
+  S.left = null;
+  S.pieces = null; S.frame = null; S.kin = null; S.kit = null; S.show = 'net';
   for (const id of ['pieces-result', 'kin-result', 'kit-result', 'kitzip']) $(id).classList.add('hidden');
   $('frame-stats').textContent = '';
   for (const t of RESULT_LAYERS) S.viewer.clearOverlay(t);
@@ -596,7 +633,7 @@ function dropResults() {
 
 /** The surface recedes behind a moved net, and a little behind an optimised one, whose nodes sit a few mm off it. */
 function applyOpacity() {
-  const most = S.show === 'motion' && S.kinShown > 0 ? 0.18 : S.aag && S.show !== 'motion' ? 0.45 : 1;
+  const most = S.show === 'motion' ? 1 - 0.82 * Math.min(1, S.kinAt) : S.aag ? 0.45 : 1;
   S.viewer.setMeshOpacity(Math.min(most, surfaceOpacity()));
 }
 
@@ -607,28 +644,52 @@ function applyOpacity() {
 // ---------------------------------------------------------------------------
 
 const SOLVES = {
-  pieces: { options: () => piecesOptions(), result: () => S.pieces, run: () => runPieces(true), button: 'piecesrun', figures: ['pieces-result'] },
-  structure: { options: () => frameOptions(), result: () => S.frame, run: () => runFrame(true), button: 'frame', figures: ['frame-stats'] },
-  motion: { options: () => kinOptions(), result: () => S.kin, run: () => runKinetics(true), button: 'kinrun', figures: ['kin-stats', 'kin-plot'] },
+  pieces: { options: () => piecesOptions(), result: () => S.pieces, run: (live = true) => runPieces(live), button: 'piecesrun', figures: ['pieces-result'] },
+  structure: { options: () => frameOptions(), result: () => S.frame, run: (live = true) => runFrame(live), button: 'frame', figures: ['frame-stats'] },
+  motion: { options: () => kinOptions(), result: () => S.kin, run: (live = true) => runKinetics(live), button: 'kinrun', figures: ['kin-stats', 'kin-plot'] },
   kit: { options: () => kitOptions(), result: () => S.kit, run: () => runKit(), button: 'kitrun', figures: ['kit-result'] },
 };
 const costOf = (kind) => kind === 'motion' ? `motion ${S.drive}` : kind; // a deployment takes far longer than a press
 const isOld = (kind) => { const w = SOLVES[kind]; return !!w?.result() && JSON.stringify(w.options()) !== S.solved[kind]; };
-const isQuick = (kind) => S.took[costOf(kind)] <= S.liveMs;
+const lathCount = () => { const f = currentFamilies(); return f.a.length + f.b.length + f.g.length; };
+/** Whether solving again counts as immediate: the last time, scaled up for a net with more laths (its joints grow with the square, a solve faster still). */
+const isQuick = (kind) => { const t = S.took[costOf(kind)]; return !!t && t.ms * Math.max(1, lathCount() / t.laths) ** 3 <= S.liveMs; };
+/** A result the last net had and this one does not have yet. */
+const isPending = (kind) => !!S.netData && !!S.want?.kinds.has(kind) && !SOLVES[kind].result() && (kind !== 'motion' || S.net === 'asymptotic');
+
+/** After a new net: the result that was on the model is solved for it and shown again, if that is quick; the others wait on their switch. */
+async function follow() {
+  const w = S.want, kind = w?.show;
+  if (!kind || !isPending(kind) || !isQuick(kind) || (S.recording && !S.recording.done)) return;
+  if (kind === 'structure' && $('supports').value === 'picked' && !S.picked.length) return; // the picked supports went with the old mesh
+  try { await bring(kind); } catch (e) { if (e.message !== 'cancelled') throw e; }
+}
+
+/** Solves a pending result and puts it on the model, a motion at the fold it stood at. */
+async function bring(kind) {
+  if (S.loading) return; // the kernel already holds the next shape: its own net comes
+  const w = S.want, era = S.era, gen = S.gen;
+  try { await SOLVES[kind].run('show'); }
+  catch (e) { w.show = null; throw e; } // stopped by the visitor: not again by itself
+  if (era !== S.era || gen !== S.gen) return; // yet another net or shape: its own turn
+  w.show = null;
+  if (!SOLVES[kind].result()) { w.kinds.delete(kind); markOld(); showSwitch(); say(`No ${kind} for this net: the panel says why`); }
+}
 
 /** Calls the kernel for a result and notes the settings and the time; null when the laths changed meanwhile. */
 async function solve(kind, opts) {
   const gen = S.gen, era = S.era, cost = costOf(kind), t = performance.now();
   const r = await K(kind === 'structure' ? 'frame' : kind === 'motion' ? 'kinetics' : kind, opts);
   if (gen !== S.gen || era !== S.era) return null;
-  S.solved[kind] = JSON.stringify(opts); S.took[cost] = performance.now() - t;
+  S.solved[kind] = JSON.stringify(opts); S.took[cost] = { ms: performance.now() - t, laths: lathCount() }; S.solvedOn = S.shape;
   return r;
 }
 
 /** Says beside every old result, on its switch and in the legend that its settings have changed. */
 function markOld() {
   for (const [kind, w] of Object.entries(SOLVES)) {
-    const old = isOld(kind), note = $(`${kind}-old`), text = old ? `Out of date: the settings changed since this was computed. Press “${$(w.button).textContent}” to update it.` : '';
+    const gone = isPending(kind), old = gone || isOld(kind), note = $(`${kind}-old`), press = `Press “${$(w.button).textContent}” to update it.`;
+    const text = gone ? `Out of date: the net changed since this was computed. ${press}` : old ? `Out of date: the settings changed since this was computed. ${press}` : '';
     if (note.textContent !== text) note.textContent = text;
     for (const id of w.figures) $(id).classList.toggle('old', old);
     const b = $('shown').querySelector(`[data-show=${kind}]`);
@@ -687,6 +748,7 @@ async function runAag() {
     el.innerHTML = aagStats(r);
     if ($('colorutil').checked || $('solid').checked) await runLathAll();
     updateRecipe();
+    await follow();
   });
 }
 
@@ -931,7 +993,7 @@ async function runFrame(live) {
       (r.floatingLaths ? `\n<span class="bad">${r.floatingLaths} lath${r.floatingLaths > 1 ? 's' : ''} reach no support through the net and were left out</span>` : '');
     // deformed at a readable scale: largest displacement drawn as 5 % of the size
     if (r.maxDisplacement > 0) { const k = 0.05 * S.size / (r.maxDisplacement / toMetres()); $('defscale').value = k >= 10 ? Math.round(k) : +k.toPrecision(2); }
-    showResult(live ? S.show : 'structure');
+    showResult(live === true ? S.show : 'structure');
     updateRecipe();
   });
 }
@@ -961,26 +1023,30 @@ async function recordKinetics() {
   if (!S.kin || S.recording) return;
   const mime = recordingMime(); if (!mime) return;
   showResult('motion');
-  const n = S.kin.states.length;
-  const frames = [...Array(n).keys()];
-  const order = [...Array(6).fill(0), ...frames, ...Array(6).fill(n - 1), ...frames.slice().reverse(), ...Array(4).fill(0)];
-  const btn = $('krecord');
+  const last = S.kin.states.length - 1, hold = 700;
+  // time → place in the motion: held at the start, there, held, back, held
+  const at = (ms) => last * ease(Math.max(0, Math.min(1, ms < 1.5 * hold + MOTION_MS ? (ms - hold) / MOTION_MS : (2 * hold + 2 * MOTION_MS - ms) / MOTION_MS)));
+  const btn = $('krecord'), controls = ['kplay', 'kfold', 'pplay', 'pfold'].map($);
   const canvas = S.viewer.canvas;
   S.recording = { frames: 0, bytes: 0, mime, done: false };
-  btn.textContent = 'recording…'; btn.disabled = true;
+  btn.textContent = 'recording…'; btn.disabled = true; for (const c of controls) c.disabled = true;
   S.viewer.opaqueBackground(true, getComputedStyle(document.documentElement).getPropertyValue('--bg').trim());
   const chunks = [];
   const recorder = new MediaRecorder(canvas.captureStream(30), { mimeType: mime, videoBitsPerSecond: 8e6 });
   recorder.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
   const stopped = new Promise((res) => { recorder.onstop = res; });
   recorder.start(250);
-  const wait = (ms) => new Promise((res) => setTimeout(res, ms));
+  const frame = () => new Promise((res) => setTimeout(res, 33));
   try {
-    for (const k of order) { $('kfold').value = k; showKinState(k); drawKinPlot(); S.recording.frames++; await wait(140); }
+    for (const t0 = performance.now(); ;) {
+      const ms = performance.now() - t0; if (ms > 3 * hold + 2 * MOTION_MS || !S.kin) break;
+      poseMotion(at(ms)); S.recording.frames++; await frame();
+    }
+    settleMotion(0);
   } finally {
     recorder.stop(); await stopped;
     S.viewer.opaqueBackground(false);
-    btn.textContent = 'record'; btn.disabled = false;
+    btn.textContent = 'record'; btn.disabled = false; for (const c of controls) c.disabled = false;
   }
   const blob = new Blob(chunks, { type: mime.split(';')[0] });
   S.recording.bytes = blob.size; S.recording.done = true;
@@ -992,7 +1058,51 @@ async function recordKinetics() {
 }
 
 function stopKinetics() {
-  if (S.kinTimer) { clearInterval(S.kinTimer); S.kinTimer = null; $('kplay').textContent = 'play'; }
+  if (S.kinTimer) { cancelAnimationFrame(S.kinTimer); S.kinTimer = null; markPlaying(false); }
+}
+
+function markPlaying(on) {
+  $('kplay').textContent = on ? 'pause' : 'play';
+  $('player').classList.toggle('playing', on); $('pplay').setAttribute('aria-label', on ? 'Pause the motion' : 'Play the motion');
+}
+
+const MOTION_MS = 3000; // from one end of the motion to the other, however many states it has
+const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/** Plays the motion from the state shown: once to its end, or there and back until it is paused. */
+function playMotion(once = false) {
+  stopKinetics();
+  const last = S.kin.states.length - 1; if (last < 1) return;
+  let p = easeBack(S.kinShown / last), dir = S.kinShown < last ? 1 : -1, then = null;
+  const step = (now) => {
+    p += dir * Math.min(100, then === null ? 0 : now - then) / MOTION_MS; then = now; // at most 0.1 s a frame: a page left and seen again goes on where it was
+    if (p >= 1 && once) { settleMotion(last); return; }
+    if (p >= 1) { p = 1; dir = -1; } else if (p <= 0) { p = 0; dir = 1; }
+    poseMotion(last * ease(p));
+    S.kinTimer = requestAnimationFrame(step);
+  };
+  S.kinTimer = requestAnimationFrame(step); markPlaying(true);
+}
+
+/** Draws the mechanism at t, counted in states. Between two states the figures stay those of the nearer one. */
+function poseMotion(t) {
+  const r = S.kin; if (!r) return;
+  const k = Math.round(t), m = between(r.states, t);
+  S.kinAt = t;
+  if (k !== S.kinShown) { S.kinShown = k; $('kfold').value = k; showKinText(k); drawKinPlot(); kinLegend(r.states[k]); }
+  S.viewer.moveCurves(m.a, m.b); applyOpacity();
+  if (m.util && r.envelope?.length && (S.kinColour || 'state') === 'state') S.viewer.colorCurves(m.util.slice(0, m.a.length).map(utilizationColor), m.util.slice(m.a.length).map(utilizationColor), null);
+  showFold(t, m.fold);
+}
+
+/** Comes to rest on a solved state, the only ones with figures and files. */
+function settleMotion(k) {
+  stopKinetics(); if (!S.kin) return;
+  $('kfold').value = k; showKinState(k); drawKinPlot(); updateExports(); describeModel();
+}
+
+function showFold(t, fold) {
+  $('pfold').value = t; $('pfold-out').textContent = `fold ${fold.toFixed(2)}`; $('pfold').setAttribute('aria-valuetext', `fold ${fold.toFixed(2)}`);
 }
 
 function kinOptions() {
@@ -1006,13 +1116,16 @@ async function runKinetics(live) {
   await withBusy(S.drive === 'deploy' ? 'pressing the kit flat and deploying it…' : 'moving the mechanism…', async () => {
     const opts = kinOptions(), r = await solve('motion', opts);
     if (!r) return;
-    const last = (r.states?.length || 1) - 1, at = live && S.kin ? S.kinShown / Math.max(1, S.kin.states.length - 1) : 1; // solved again: the fold stays
+    const last = (r.states?.length || 1) - 1, at = live && S.kin ? S.kinShown / Math.max(1, S.kin.states.length - 1) : live ? S.want?.fold ?? 1 : 1; // solved again: the fold stays
     S.kin = r.error ? null : r;
     $('kin-result').classList.toggle('hidden', !S.kin);
     if (r.error) { $('kin-note').innerHTML = `<span class="bad">${r.error}</span>`; showResult(S.show); return; }
     r.metres = opts.toMetres;
-    $('kfold').max = last; S.kinShown = Math.round(at * last); $('kfold').value = S.kinShown;
-    showResult(live ? S.show : 'motion');
+    const play = !live && !calm(); // a motion just asked for is watched from its start, unless the visitor's system asks for less movement
+    $('kfold').max = $('pfold').max = last; S.kinShown = play ? 0 : Math.round(at * last); $('kfold').value = S.kinShown;
+    showResult(live === true ? S.show : 'motion');
+    if (!live && !viewMoved()) { S.viewer.stepBack(r.states.flatMap((s) => [...s.a, ...s.b])); S.cameraHome = S.viewer.getCamera(); } // the whole motion in the picture
+    if (play) playMotion(true);
     if (S.show !== 'motion') { showKinText(S.kinShown); drawKinPlot(); }
   });
 }
@@ -1027,6 +1140,12 @@ function colourKinLaths(st) {
   if (!elastic || mode === 'off') { S.viewer.colorCurves(null, null, null); showUtilLegend(false); return; }
   const u = mode === 'envelope' ? r.envelope : st.lathUtil, na = st.a.length;
   S.viewer.colorCurves(u.slice(0, na).map(utilizationColor), u.slice(na).map(utilizationColor), null);
+  kinLegend(st);
+}
+
+function kinLegend(st) {
+  const mode = S.kinColour || 'state';
+  if (mode === 'off' || !S.kin.envelope?.length || !st.lathUtil?.length) return;
   showUtilLegend(true, mode === 'envelope' ? 'strain envelope over the whole motion · 1 = limit' : `strain utilization at fold ${st.fold.toFixed(2)} · peak ${fmt(st.utilization, 2)} · 1 = limit`);
 }
 
@@ -1034,8 +1153,8 @@ function showKinState(k) {
   const r = S.kin; if (!r) return;
   k = Math.max(0, Math.min(r.states.length - 1, k));
   const st = r.states[k];
-  S.kinShown = k;
-  applyOpacity();
+  S.kinShown = S.kinAt = k;
+  applyOpacity(); showFold(k, st.fold);
   S.viewer.setCurves(st.a, st.b); hideFamilies();
   colourKinLaths(st);
   showKinText(k);
@@ -1147,7 +1266,7 @@ async function runPieces(live) {
     $('pieces-result').classList.remove('hidden');
     S.pieces = r.error ? null : r;
     if (r.error) { $('pieces-stats').innerHTML = `<span class="bad">${r.error}</span>`; showResult(S.show); return; }
-    showResult(live ? S.show : 'pieces');
+    showResult(live === true ? S.show : 'pieces');
     const m = toMetres(), mm = (x) => fmt(x * m * 1000, 0);
     const stockM = +$('pstock').value;
     const bound = r.boards > r.lowerBound ? `at least <b>${r.lowerBound}</b> needed — first-fit decreasing is within 11/9 of the optimum` : 'the lower bound: no packing does better';
@@ -1366,6 +1485,7 @@ function describeModel() {
 }
 
 async function downloadPicture() {
+  if (S.kinTimer) settleMotion(S.kinShown); // the picture names the fold it shows
   const css = getComputedStyle(document.documentElement), col = (n) => css.getPropertyValue(n).trim();
   S.viewer.setOverlayVisible('seed', false); // a handle, not part of the design
   const { url, scale } = S.viewer.screenshot();
@@ -1651,8 +1771,13 @@ async function main() {
   S.viewer.onDirectionDrag = (d) => { S.dir = d; };
   S.viewer.onDirectionDragEnd = () => { if (S.net !== 'none') traceNet(); };
   $('shown').innerHTML = Object.entries(RESULTS).map(([k, what]) => `<button data-show="${k}" title="Show ${what}">${k}</button>`).join('');
-  $('shown').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { showResult(b.dataset.show); refresh(); } });
-  document.querySelectorAll('.cam button').forEach((b) => b.addEventListener('click', () => S.viewer.view(b.dataset.view)));
+  $('shown').addEventListener('click', async (e) => {
+    const b = e.target.closest('button'), kind = b?.dataset.show; if (!b) return;
+    if (S.want) S.want.show = null; // what is on the model is chosen now
+    if (kind !== 'net' && isPending(kind)) { try { await bring(kind); } catch (x) { if (x.message !== 'cancelled') throw x; } } else showResult(kind);
+    refresh();
+  });
+  document.querySelectorAll('.cam [data-view]').forEach((b) => b.addEventListener('click', () => S.viewer.view(b.dataset.view)));
 
   // analysis
   $('modes').addEventListener('click', (e) => {
@@ -1666,7 +1791,8 @@ async function main() {
   $('opacity').addEventListener('input', (e) => { e.target.nextElementSibling.value = e.target.value; applyOpacity(); });
 
   // a setting of the net shows on the net: leave a result first (the family switches act on all of them)
-  for (const ev of ['input', 'change']) $('net-block').addEventListener(ev, (e) => { if (S.show !== 'net' && !/^fam[ABG]$/.test(e.target.id)) showResult('net'); }, true);
+  for (const ev of ['input', 'change']) $('net-block').addEventListener(ev, (e) => { if (S.show !== 'net' && !/^fam[ABG]$/.test(e.target.id)) { S.left = S.show; showResult('net'); } }, true);
+  $('net-block').addEventListener('change', () => { S.left = null; }); // a setting that traced no net leaves the net on the model
 
   // nets
   $('nets').addEventListener('click', (e) => {
@@ -1700,6 +1826,11 @@ async function main() {
   $('panels-fixborder').addEventListener('change', () => { if (S.panels?.planarized) runPanels(true); });
   $('planarize').addEventListener('click', () => { $('panels').checked = true; showResult('net'); runPanels(true); });
   const famToggle = (f, id) => () => { if (S.show === 'pieces') { S.viewer.setOverlayVisible(`piece${f}0`, $(id).checked); S.viewer.setOverlayVisible(`piece${f}1`, $(id).checked); } else S.viewer.setFamilyVisible(f, $(id).checked); };
+  $('key-fams').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) $('fam' + b.dataset.fam).click(); }); // the panel's own switch, so undo and the results follow
+  for (const f of ['A', 'B', 'G']) $('fam' + f).addEventListener('change', showKey);
+  $('help-open').addEventListener('click', () => showHelp($('help').classList.contains('hidden')));
+  $('help-close').addEventListener('click', () => showHelp(false));
+  $('stage').addEventListener('keydown', (e) => { if (e.key === 'Escape') showHelp(false); });
   $('famA').addEventListener('change', famToggle('A', 'famA'));
   $('famB').addEventListener('change', famToggle('B', 'famB'));
 
@@ -1722,6 +1853,7 @@ async function main() {
       await K('useDiagonals', $('diagonals').checked && !S.aag);
       S.lathUtil = null; dropResults(); showResult('net');
       if ($('colorutil').checked || $('solid').checked) await runLathAll();
+      await follow();
     });
   });
   $('aag').addEventListener('click', runAag);
@@ -1778,16 +1910,19 @@ async function main() {
   $('krecord').addEventListener('click', () => recordKinetics());
   if (!recordingMime()) { $('krecord').disabled = true; $('krecord').title = 'This browser cannot record the viewport (no MediaRecorder)'; }
   $('kplay').addEventListener('click', () => {
-    if (S.kinTimer) { stopKinetics(); return; }
+    if (S.kinTimer) { settleMotion(S.kinShown); return; }
     if (!S.kin) return;
     if (S.show !== 'motion') showResult('motion');
-    let k = +$('kfold').value, dir = 1;
-    $('kplay').textContent = 'pause';
-    S.kinTimer = setInterval(() => {
-      const n = S.kin.states.length;
-      k += dir; if (k >= n - 1) { k = n - 1; dir = -1; } else if (k <= 0) { k = 0; dir = 1; }
-      $('kfold').value = k; showKinState(k); drawKinPlot();
-    }, 140);
+    playMotion();
+  });
+  $('pplay').addEventListener('click', () => $('kplay').click());
+  // the fold over the model follows the finger between the states and comes to rest on the nearest; the arrow keys go state by state
+  $('pfold').addEventListener('input', () => { stopKinetics(); poseMotion(+$('pfold').value); });
+  $('pfold').addEventListener('change', () => settleMotion(Math.round($('pfold').value)));
+  $('pfold').addEventListener('keydown', (e) => {
+    const last = S.kin.states.length - 1, k = { ArrowRight: S.kinShown + 1, ArrowUp: S.kinShown + 1, PageUp: S.kinShown + 1, ArrowLeft: S.kinShown - 1, ArrowDown: S.kinShown - 1, PageDown: S.kinShown - 1, Home: 0, End: last }[e.key];
+    if (k === undefined) return;
+    e.preventDefault(); settleMotion(Math.max(0, Math.min(last, k)));
   });
 
   // file
@@ -1829,7 +1964,7 @@ async function main() {
   $('gl').addEventListener('pointerup', () => { record(); remember(); $('stage').classList.add('used'); });
   $('examples').addEventListener('click', (e) => {
     const i = [...$('examples').children].indexOf(e.target.closest('button'));
-    if (i >= 0) openDesign(EXAMPLES[i].hash);
+    if (i >= 0) { S.solvedOn = null; openDesign(EXAMPLES[i].hash); } // an example starts from its net
   });
   $('share').addEventListener('click', copyLink);
   $('undo').addEventListener('click', () => step(-1));
@@ -1840,7 +1975,7 @@ async function main() {
     if (!by) return;
     e.preventDefault(); step(by);
   });
-  window.addEventListener('hashchange', () => openDesign(location.hash));
+  window.addEventListener('hashchange', () => { S.solvedOn = null; openDesign(location.hash); });
 
   // The design (the address, or the default: a saddle with its asymptotic web) is set
   // before the first shape loads, so the load itself traces the net with the loaded

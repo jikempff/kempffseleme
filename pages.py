@@ -189,7 +189,7 @@ def main():
     if not routes or set(routes[1].split('|')) != {p.split('/')[1] for p in made if '/' in p}:
         sys.exit('404.html lists other projects than index.html')
 
-    urls = [''] + made + ['es/'] + ['es/' + p for p in made] + ['midtown/', 'mite/']
+    urls = [''] + made + ['es/'] + ['es/' + p for p in made] + ['midtown/', 'mite/', 'topo/']
     write('sitemap.xml', '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
           + ''.join(f'  <url><loc>{SITE}{u}</loc></url>\n' for u in urls) + '</urlset>\n')
     write('robots.txt', f'User-agent: *\nAllow: /\n\nSitemap: {SITE}sitemap.xml\n')

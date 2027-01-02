@@ -249,6 +249,7 @@
     .lang a:first-child { padding-right: 0.4em; }
     .lang a + a::before { margin-left: 0; }
     .social-icons .lang { margin-left: clamp(4px, 0.6vw, 12px); }
+    .social-icons .lang a:first-child { margin-left: -5px; padding-left: 5px; }  /* room for a finger */
     .social-icons .lang a:is(:hover, :active) { opacity: 1; transform: none; }
     .lang-top { display: none; }
 
@@ -699,6 +700,46 @@
         0 -2px 0 #fff, 0 2px 0 #fff, -2px 0 0 #fff, 2px 0 0 #fff,
         0 0 6px #fff, 0 0 6px #fff;
     }
+
+    /* ── Picture viewer: a project's pictures one by one, over the whole window ── */
+    .viewer {
+      position: fixed; inset: 0;
+      width: 100vw; height: 100dvh; max-width: none; max-height: none;
+      border: 0; padding: 0; overflow: hidden;
+      background: var(--bg); color: var(--fg);
+    }
+    .viewer[open] { display: flex; flex-direction: column; animation: viewerIn 0.2s ease; }
+    .viewer::backdrop { background: var(--bg); }
+    @keyframes viewerIn { from { opacity: 0; } }
+    .viewer button { font: inherit; color: inherit; border: 0; cursor: pointer; line-height: 0; -webkit-tap-highlight-color: transparent; }
+    /* The padding keeps the picture clear of the cross */
+    .viewer-stage {
+      flex: 1; min-height: 0; display: flex; overflow: auto; overscroll-behavior: contain;
+      padding: calc(env(safe-area-inset-top, 0px) + 20px) calc(max(env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px)) + 76px) 0;
+      scrollbar-width: thin; scrollbar-color: var(--line) transparent;
+    }
+    @media (orientation: portrait) { .viewer-stage { padding: calc(env(safe-area-inset-top, 0px) + 78px) 12px 0; } }
+    .viewer-stage.zoomed { padding: 0; }
+    .viewer-picture { margin: auto; padding: 0; background: var(--wash); flex: none; }
+    .viewer-picture img { display: block; }
+    .viewer .viewer-picture { cursor: zoom-in; }
+    .viewer .zoomed .viewer-picture { cursor: zoom-out; }
+    .viewer .viewer-picture:disabled { cursor: default; }
+    .viewer-bar {
+      display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; gap: 16px;
+      padding: 16px calc(env(safe-area-inset-right, 0px) + 20px) calc(env(safe-area-inset-bottom, 0px) + 16px) calc(env(safe-area-inset-left, 0px) + 20px);
+      text-align: center; font-size: clamp(0.8rem, 0.95vw, 1.05rem); line-height: 1.4; letter-spacing: 0.04em;
+    }
+    .viewer-count { display: block; color: var(--muted); }
+    .viewer-bar button { width: 44px; height: 44px; font-size: 1.25rem; background: var(--fg); color: var(--bg); transition: background 0.25s ease; }
+    .viewer-bar button:hover { background: var(--soft); }
+    .viewer-bar button[hidden] { display: block; visibility: hidden; }
+    .viewer-close {
+      position: absolute; z-index: 1;
+      top: calc(env(safe-area-inset-top, 0px) + 16px); right: calc(env(safe-area-inset-right, 0px) + 12px);
+      width: 54px; height: 54px; padding: 0; background: var(--bg);
+    }
+    .viewer-close svg { width: 54px; height: 54px; display: block; }
 
     /* ── Screen-reader-only text and skip link ── */
     .sr-only {
@@ -1172,6 +1213,16 @@
   </main>
 </div>
 
+<dialog class="viewer" id="viewer" aria-label="Pictures of the project">
+  <div class="viewer-stage"><button class="viewer-picture" type="button" aria-pressed="false"><img alt=""><span class="sr-only"> (enlarge)</span></button></div>
+  <div class="viewer-bar">
+    <button class="viewer-prev" type="button" aria-label="Previous picture"><svg class="arrow arrow-back" aria-hidden="true" focusable="false"><use href="#arrow"/></svg></button>
+    <p aria-live="polite"><span class="viewer-caption"></span> <span class="viewer-count"></span></p>
+    <button class="viewer-next" type="button" aria-label="Next picture"><svg class="arrow" aria-hidden="true" focusable="false"><use href="#arrow"/></svg></button>
+  </div>
+  <button class="viewer-close" type="button" aria-label="Close"><svg viewBox="0 0 566.9 566.9" fill="currentColor" aria-hidden="true" focusable="false"><g transform="rotate(45 283.45 283.45)"><rect x="106.25" y="255.1" width="354.4" height="56.7"/><rect x="255.1" y="106.25" width="56.7" height="354.4"/></g></svg></button>
+</dialog>
+
 <script>
   // Everything the script itself says. Strict JSON: pages.py translates it for /es
   const words = {
@@ -1325,12 +1376,113 @@
 
   // Handle back/forward navigation
   window.addEventListener('popstate', function() {
+    if (viewer.open) { viewer.close(); return; } // back closes the picture, not the project
     var path = pageAt();
     // The address is already right; loading it again keeps the entry and its place
     if ((path === 'home' || internalPages.indexOf(path) !== -1) && !document.getElementById(path)) { location.reload(); return; }
     showPage(path, false);
     returnToPlace();
   });
+
+  // Project pictures open one by one over the page. Without this script the links open the files
+  const viewer = document.getElementById('viewer');
+  (function() {
+    const stage = viewer.querySelector('.viewer-stage'), button = viewer.querySelector('.viewer-picture'), img = button.querySelector('img');
+    const prev = viewer.querySelector('.viewer-prev'), next = viewer.querySelector('.viewer-next');
+    let links = [], at = 0, full = 0, ratio = 1, zoomed = false;
+
+    // Fitted to the window, or enlarged around the point (x, y) of the picture, both from 0 to 1
+    function draw(zoom, x, y) {
+      zoomed = false;
+      stage.classList.remove('zoomed');
+      const space = getComputedStyle(stage);
+      const w = stage.clientWidth - parseFloat(space.paddingLeft) - parseFloat(space.paddingRight);
+      const h = stage.clientHeight - parseFloat(space.paddingTop);
+      const fit = Math.min(w, h * ratio, full);
+      const large = Math.min(full, Math.max(full / devicePixelRatio, 2.5 * fit));
+      button.disabled = large < 1.15 * fit;
+      zoomed = zoom && !button.disabled;
+      stage.classList.toggle('zoomed', zoomed);
+      button.setAttribute('aria-pressed', zoomed);
+      img.style.width = (zoomed ? large : fit) + 'px';
+      img.style.height = (zoomed ? large : fit) / ratio + 'px';
+      if (zoomed) stage.scrollTo(x * large - stage.clientWidth / 2, y * large / ratio - stage.clientHeight / 2);
+    }
+    function show(i) {
+      at = (i + links.length) % links.length;
+      const a = links[at], small = a.querySelector('img'), caption = a.parentElement.querySelector('figcaption');
+      full = +small.getAttribute('width');
+      ratio = full / small.getAttribute('height');
+      img.alt = small.alt;
+      // The picture already on the page stands in until the large one arrives
+      img.src = small.currentSrc || small.src;
+      const large = new Image();
+      large.src = a.href;
+      large.decode().then(function() { if (links[at] === a) img.src = a.href; }, function() { /* keep the small one */ });
+      viewer.querySelector('.viewer-caption').textContent = (caption.matches('.work-scale-ends') ? caption.children[1] : caption).textContent;
+      viewer.querySelector('.viewer-count').textContent = links.length > 1 ? at + 1 + ' / ' + links.length : '';
+      prev.hidden = next.hidden = links.length < 2;
+      draw(false);
+    }
+
+    document.addEventListener('click', function(e) {
+      const a = e.target.closest('.work-figure a');
+      if (!a || !viewer.showModal || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      e.preventDefault();
+      links = Array.from(document.querySelectorAll('.page.active .work-figure a'));
+      keepPlace();
+      history.pushState(history.state, '');
+      viewer.showModal();
+      show(links.indexOf(a));
+    });
+    prev.addEventListener('click', function() { show(at - 1); });
+    next.addEventListener('click', function() { show(at + 1); });
+    viewer.querySelector('.viewer-close').addEventListener('click', function() { history.back(); });
+    viewer.addEventListener('cancel', function(e) { e.preventDefault(); history.back(); });
+    // The page waits at the picture last seen
+    viewer.addEventListener('close', function() {
+      const a = links[at], box = a.getBoundingClientRect();
+      if (box.bottom < 0 || box.top > innerHeight) a.scrollIntoView({ block: 'center', behavior: 'instant' });
+      a.focus({ preventScroll: true });
+    });
+    viewer.addEventListener('keydown', function(e) {
+      // Enlarged, the arrow keys move over the picture instead
+      if (zoomed || links.length < 2 || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
+      e.preventDefault();
+      show(at + (e.key === 'ArrowLeft' ? -1 : 1));
+    });
+    window.addEventListener('resize', function() { if (viewer.open && !(window.visualViewport && visualViewport.scale > 1)) draw(false); });
+
+    // A mouse drags the enlarged picture; a finger scrolls it, or swipes to the next one
+    let down = null, dragged = false;
+    stage.addEventListener('pointerdown', function(e) {
+      dragged = false;
+      down = e.isPrimary && e.button === 0 ? { x: e.clientX, y: e.clientY, left: stage.scrollLeft, top: stage.scrollTop } : null;
+    });
+    window.addEventListener('pointermove', function(e) {
+      if (!down || !zoomed || e.pointerType !== 'mouse') return;
+      if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 4) dragged = true;
+      if (dragged) stage.scrollTo(down.left + down.x - e.clientX, down.top + down.y - e.clientY);
+    });
+    window.addEventListener('pointerup', function() { down = null; });
+    button.addEventListener('dragstart', function(e) { e.preventDefault(); });
+    button.addEventListener('click', function(e) {
+      if (dragged) return;
+      const box = img.getBoundingClientRect(), key = e.detail === 0;
+      draw(!zoomed, key ? 0.5 : (e.clientX - box.left) / box.width, key ? 0.5 : (e.clientY - box.top) / box.height);
+    });
+    let swipe = null;
+    stage.addEventListener('touchstart', function(e) {
+      const pinched = window.visualViewport && visualViewport.scale > 1.01;
+      swipe = e.touches.length === 1 && !zoomed && !pinched ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null;
+    }, { passive: true });
+    stage.addEventListener('touchend', function(e) {
+      if (!swipe || links.length < 2) return;
+      const x = e.changedTouches[0].clientX - swipe.x, y = e.changedTouches[0].clientY - swipe.y;
+      if (Math.abs(x) > 50 && Math.abs(x) > 2 * Math.abs(y)) show(at + (x < 0 ? 1 : -1));
+      swipe = null;
+    }, { passive: true });
+  })();
 
   // Load correct page from URL on first visit
   (function() {

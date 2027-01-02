@@ -329,6 +329,11 @@ API void gain(int c, double weight, double p, double soft) {
   }
 }
 // Optimality criteria step with filter k. Returns the mean change of the density.
+// Own weight: a fuller element also pulls harder. f is the weight a full element puts on each corner.
+API void hang(int c, double weight, double f) {
+  Level *l = L; const double *u = U[c];
+  for (int e = 0; e < l->ne; e++) { double s = 0; for (int a = 0; a < 8; a++) s += u[l->en[e * 8 + a] * 3 + 2]; dc[e] += weight * 2 * f * s; }
+}
 API double step(double move, int k) {
   Level *l = L;
   for (int e = 0; e < l->ne; e++) {
@@ -338,7 +343,7 @@ API double step(double move, int k) {
       if (a < 0 || b < 0 || c < 0 || a >= l->nx || b >= l->ny || c >= l->nz) continue;
       int n = l->cell[a + (b + c * l->ny) * l->nx]; if (n < 0) continue;
       w += far[k][t]; s += far[k][t] * xp[n] * dc[n]; }
-    tmp[e] = s / (w * big(xp[e], .001));
+    tmp[e] = big(s / (w * big(xp[e], .001)), 1e-20);
   }
   double lo = 1e-30, hi = 1e30, moved = 0; int f = 0;
   for (int t = 0; t < 120 && hi / lo > 1 + 1e-7; t++) {

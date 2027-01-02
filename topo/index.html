@@ -14,7 +14,7 @@
   <meta property="og:image" content="https://kempffsele.me/topo/share.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="A canopy found by topology optimisation">
+  <meta property="og:image:alt" content="Drawing of a bridge found by topology optimisation">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="/favicon.ico" sizes="32x32">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
@@ -70,7 +70,7 @@
     #tags button:hover { background: var(--fg); color: var(--bg); }
 
     /* the card that opens on a face */
-    #pop { position: absolute; z-index: 2; width: 268px; background: var(--bg); border: 1px solid var(--fg); padding: 12px 14px 14px; }
+    #pop { position: absolute; z-index: 4; right: 20px; top: 70px; width: 268px; background: var(--bg); border: 1px solid var(--fg); padding: 12px 14px 14px; max-height: calc(100% - 90px); overflow-y: auto; }
     #pop header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; color: var(--muted); font-size: 0.9rem; }
     #pop .x { margin: -8px -10px -8px 0; }
     .kinds { display: grid; gap: 1px; }
@@ -80,6 +80,7 @@
     .kinds button[aria-pressed=true]::after { content: ''; margin-left: auto; width: 11px; height: 6px; border: solid var(--fg); border-width: 0 0 2px 2px; transform: rotate(-45deg) translate(1px, -2px); }
     .sign { width: 14px; height: 14px; flex: none; } .hold { background: var(--hold); } .push { background: var(--push); } .full { background: var(--full); }
     #force { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 8px; margin: 8px 0 2px; }
+    #force > .seg, #force > .dial, #force > .quiet:last-child { grid-column: 1 / -1; } #force .seg button { min-height: 36px; padding: 0 8px; font-size: 0.93rem; } #force > p { font-size: 0.82rem; line-height: 1.3; align-self: center; }
     #force .xyz { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 
     .box { position: relative; display: block; } .box input { padding-right: 34px; } .box em { position: absolute; right: 10px; top: 0; line-height: 40px; font-style: normal; color: var(--muted); pointer-events: none; }
@@ -110,6 +111,9 @@
     .file:hover { border-color: var(--fg); background: var(--wash); } .file:focus-within { outline: 2px solid var(--fg); outline-offset: 2px; }
     .file input { position: absolute; width: 1px; height: 1px; opacity: 0; }
     .over .file { border: 2px solid var(--push); }
+    #shape h2 { margin: 18px 0 2px; align-items: center; } #shape .link { min-height: 32px; font-weight: 400; font-size: 0.9rem; }
+    .dial { display: grid; grid-template-columns: minmax(0, 1fr) auto; font-size: 0.93rem; padding-top: 6px; } .dial output { font-weight: 500; } .dial input { grid-column: 1 / -1; height: 30px; }
+    .row.wide { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); font-size: 0.93rem; } .check { display: flex; align-items: center; gap: 10px; min-height: 44px; margin-top: 4px; cursor: pointer; } .check input { width: 18px; height: 18px; accent-color: var(--fg); }
     .row { display: grid; grid-template-columns: minmax(0, 1fr) 124px; align-items: center; gap: 10px; min-height: 50px; }
     #list { border-top: 1px solid var(--line); }
     #list > div { display: flex; align-items: center; gap: 10px; min-height: 44px; border-bottom: 1px solid var(--line); }
@@ -130,7 +134,7 @@
     .bad { border-left: 3px solid var(--push); padding: 4px 0 4px 12px; margin: 14px 0 0; font-size: 0.93rem; } .foot .bad { margin: 0 0 12px; }
 
     .sum { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-    .sum b { display: block; font-size: 2.3rem; font-weight: 500; line-height: 1.1; letter-spacing: -0.01em; }
+    .sum b { display: block; white-space: nowrap; font-size: 2rem; font-weight: 500; line-height: 1.1; letter-spacing: -0.01em; }
     .sum span { color: var(--muted); font-size: 0.9rem; }
     table { width: 100%; border-collapse: collapse; }
     th { font-weight: 400; color: var(--muted); text-align: right; font-size: 0.9rem; } th:first-child, td:first-child { text-align: left; }
@@ -150,10 +154,10 @@
       .foot { padding-top: 10px; padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px)); } #plan { margin-top: 5px; font-size: 0.82rem; }
       #scale { left: 16px; bottom: auto; top: 62px; width: auto; } #scale:not([hidden]) { display: flex; align-items: center; gap: 8px; } #scale div { display: contents; } #scale div span:first-child { order: 1; } #scale i { order: 2; width: 64px; margin: 0; } #scale #top { order: 3; }
       .seg button { padding: 0 12px; }
-      #pop { left: 10px !important; right: 10px; top: auto !important; bottom: 10px; width: auto; }
+      #pop { position: fixed; left: 0; right: 0; top: auto; bottom: 0; width: auto; height: 52dvh; max-height: none; border-width: 1px 0 0; padding: 14px var(--pad) calc(14px + env(safe-area-inset-bottom, 0px)); }
       .kinds { grid-template-columns: repeat(3, auto); } .kinds button { margin: 0; gap: 7px; padding: 0 4px; } .kinds button[aria-pressed=true]::after { display: none; } .kinds button[aria-pressed=true] { background: var(--wash); } .kinds .long { display: none; }
     }
-    @media (max-height: 560px) and (orientation: landscape) { body { grid-template-columns: minmax(0, 1fr) 320px; } .logo { left: 14px; top: 10px; } .logo svg { width: 40px; height: 40px; } .head { padding-top: 10px; padding-bottom: 6px; } h1 { font-size: 1.3rem; } #cams { top: 8px; } #dock { bottom: 8px; } .foot { padding-top: 8px; padding-bottom: 8px; } .main { min-height: 42px; } #plan { margin-top: 4px; } #scale { bottom: auto; top: 50px; left: 16px; width: auto; } #scale:not([hidden]) { display: flex; align-items: center; gap: 8px; } #scale div { display: contents; } #scale div span:first-child { order: 1; } #scale i { order: 2; width: 64px; margin: 0; } #scale #top { order: 3; } }
+    @media (max-height: 560px) and (orientation: landscape) { #pop { position: fixed; right: 0; top: 0; bottom: 0; width: 320px; max-height: none; border-width: 0 0 0 1px; } body { grid-template-columns: minmax(0, 1fr) 320px; } .logo { left: 14px; top: 10px; } .logo svg { width: 40px; height: 40px; } .head { padding-top: 10px; padding-bottom: 6px; } h1 { font-size: 1.3rem; } #cams { top: 8px; } #dock { bottom: 8px; } .foot { padding-top: 8px; padding-bottom: 8px; } .main { min-height: 42px; } #plan { margin-top: 4px; } #scale { bottom: auto; top: 50px; left: 16px; width: auto; } #scale:not([hidden]) { display: flex; align-items: center; gap: 8px; } #scale div { display: contents; } #scale div span:first-child { order: 1; } #scale i { order: 2; width: 64px; margin: 0; } #scale #top { order: 3; } }
     @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
   </style>
 </head>
@@ -180,6 +184,7 @@
       <section>
         <h2>Part <span id="size"></span></h2>
         <div id="examples" role="group" aria-label="Examples"></div>
+        <div id="shape"></div>
         <label class="file"><input type="file" id="file" accept=".stl,.obj,.3mf,.step,.stp"><span id="filename">Open your own: STL, OBJ, 3MF, STEP</span></label>
         <div class="row" id="unitrow" hidden><label for="unit">The file is in</label><select id="unit"><option value="1">millimetres</option><option value="10">centimetres</option><option value="1000">metres</option><option value="25.4">inches</option></select></div>
         <p id="open" class="bad" hidden></p>
@@ -193,6 +198,7 @@
         <h2><label for="share">Material to keep</label><b id="sharesay"></b></h2>
         <input type="range" id="share" min="8" max="80" step="1" value="30">
         <select id="material" aria-label="Material" style="margin-top:8px"></select>
+        <label class="check"><input type="checkbox" id="weight"> Include its own weight</label>
         <p id="props" class="quiet" style="margin-top:8px"></p>
         <div id="custom" hidden>
           <div class="row"><label for="mE">Stiffness</label><span class="box"><input type="number" id="mE" inputmode="decimal" min="0" style="padding-right:48px"><em>MPa</em></span></div>
@@ -215,13 +221,16 @@
     <div id="result" role="tabpanel" aria-labelledby="t-result" hidden>
       <p id="old" class="bad" hidden>You changed the set up after this result. Optimise again to update it.</p>
       <p id="weak" class="bad" hidden>Some members came out thinner than a voxel and broke. Keep more material, or use finer detail.</p>
+      <p id="apart" class="bad" hidden></p>
+      <p id="idle" class="bad" hidden></p>
       <section><div id="sum" class="sum"></div></section>
       <section><table id="table"></table></section>
       <section id="finishbox"><h2>Surface</h2><div id="finish" class="seg" role="group" aria-label="Surface"><button type="button" data-f="0">Standard</button><button type="button" data-f="1">Organic</button></div></section>
       <section><p id="notes" class="quiet"></p>
         <details><summary>Read with care</summary><ul>
           <li>This is the stiffest shape for these loads, not the strongest. Check the stress view before you use it.</li>
-          <li>Linear and static: small movements, one even material. No buckling, fatigue, self-weight or print layers.</li>
+          <li>Linear and static: small movements, one even material. No buckling, fatigue or print layers, and its own weight only when you switch it on.</li>
+          <li>Timber counts as equally stiff in every direction here. Real wood is much weaker across the grain.</li>
           <li>The part is made of cubes, so stress at holes and sharp corners is approximate, often too low. Compare designs with it and test the final one.</li></ul></details></section>
     </div>
   </div>
@@ -232,6 +241,6 @@
     <div id="out" hidden><div class="save" id="save"><button type="button" class="main" data-k="stl">Download STL</button><button type="button" class="plain" data-k="3mf">3MF</button><button type="button" class="plain" data-k="obj">OBJ</button></div><p id="saved" class="quiet" role="status" style="margin-top:8px;text-align:center">In millimetres, ready to print</p></div>
   </div>
 </aside>
-<script type="module" src="app.js?v=2" onerror="document.getElementById('wait').textContent='Couldn\u2019t load the tool. Check your connection and reload.'"></script>
+<script type="module" src="app.js?v=3" onerror="document.getElementById('wait').textContent='Couldn\u2019t load the tool. Check your connection and reload.'"></script>
 </body>
 </html>

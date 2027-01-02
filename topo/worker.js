@@ -90,8 +90,10 @@ async function run(m) {
   over(tri, face, new Set(m.supports), h / 2, (x, y, z) => about(x, y, z, (p, d) => { if (d < .9 * h && !fix[p]) { fix[p] = 1; held++ } }));
   if (held < 3) throw new Say('The support is smaller than a voxel. Use a smaller voxel or a larger face.');
   // zones that stay solid, measured from the faces inwards
-  const keep = new Set([...m.keep, ...(m.optimise ? [...m.supports, ...m.cases.flat().map(l => l.face)] : [])]), seeds = new Set();
-  over(tri, face, keep, h / 2, (x, y, z, A, n) => { const c = cell(Math.floor((x - n[0] * h / 2 - o[0]) / h), Math.floor((y - n[1] * h / 2 - o[1]) / h), Math.floor((z - n[2] * h / 2 - o[2]) / h)); if (c >= 0) seeds.add(c) });
+  const all = m.optimise ? m.cases.flat() : [], keep = new Set([...m.keep, ...(m.optimise ? m.supports : []), ...all.filter(l => !l.at).map(l => l.face)]), seeds = new Set();
+  const within = l => (x, y, z) => !l.at || Math.hypot(x - l.at[0], y - l.at[1], z - l.at[2]) <= Math.max(l.r, h * .9);
+  const seed = (x, y, z, A, n) => { const c = cell(Math.floor((x - n[0] * h / 2 - o[0]) / h), Math.floor((y - n[1] * h / 2 - o[1]) / h), Math.floor((z - n[2] * h / 2 - o[2]) / h)); if (c >= 0) seeds.add(c) };
+  over(tri, face, keep, h / 2, seed); for (const l of all) if (l.at) { const near = within(l); over(tri, face, new Set([l.face]), h / 2, (x, y, z, A, n) => { if (near(x, y, z)) seed(x, y, z, A, n) }) }
   const deep = Math.max(m.depth / h - .5, 0), dm = Math.floor(deep), ball = [];
   for (let c = -dm; c <= dm; c++) for (let b = -dm; b <= dm; b++) for (let a = -dm; a <= dm; a++) if (a * a + b * b + c * c <= deep * deep + 1e-9) ball.push([a, b, c]);
   for (const s of seeds) { const i = s % nx, j = Math.floor(s / nx) % ny, k = Math.floor(s / nx / ny); for (const [a, b, c] of ball) { const q = cell(i + a, j + b, k + c); if (q >= 0 && grid[q]) grid[q] = 2 } }
@@ -102,14 +104,21 @@ async function run(m) {
   F64(X.matrix(), 576).set(cube(nu));
   if (X.setup(nx, ny, nz, pg, pf, nc) < 0) throw Error('memory');
   const ne = X.count(0), nn = X.count(1), ids = I32(X.nodes(), touch.length).slice(), cells = I32(X.cells(), grid.length).slice();
-  // each face shares its force out by area
+  // A force is shared out by area. A pressure pushes square to the face at every point. A twist turns around the middle of the loaded area.
   const loads = m.cases.map(c => { const f = new Float64Array(nn * 3);
-    for (const l of c) { const w = new Map(); let sum = 0;
-      over(tri, face, new Set([l.face]), h / 2, (x, y, z, A) => { let best = -1, d0 = 1.5 * h; about(x, y, z, (p, d) => { if (d < d0) { d0 = d; best = p } }); if (best >= 0) { w.set(best, (w.get(best) || 0) + A); sum += A } });
-      if (!sum) throw new Say('A loaded face is smaller than a voxel. Use a smaller voxel.');
-      for (const [p, A] of w) for (let d = 0; d < 3; d++) f[ids[p] * 3 + d] += l.force[d] * A / sum }
+    for (const l of c) { const w = new Map(), P = new Map(), near = within(l); let sum = 0;
+      over(tri, face, new Set([l.face]), h / 2, (x, y, z, A, n) => { if (!near(x, y, z)) return; let best = -1, d0 = 1.5 * h; about(x, y, z, (p, d) => { if (d < d0) { d0 = d; best = p } }); if (best < 0) return; w.set(best, (w.get(best) || 0) + A); sum += A;
+        if (l.kind === 'pressure') for (let d = 0; d < 3; d++) f[ids[best] * 3 + d] -= n[d] * l.size / 1000 * A });
+      if (!sum) throw new Say('A loaded face or patch is smaller than a voxel. Use a smaller voxel.');
+      if (l.kind === 'force') for (const [p, A] of w) for (let d = 0; d < 3; d++) f[ids[p] * 3 + d] += l.force[d] * A / sum;
+      if (l.kind === 'twist') { const k = l.axis, mid = [0, 0, 0], spot = p => [o[0] + p % sx * h, o[1] + Math.floor(p % sy / sx) * h, o[2] + Math.floor(p / sy) * h]; for (const [p, A] of w) spot(p).forEach((v, d) => mid[d] += v * A / sum); let arm = 0;
+        for (const [p, A] of w) { const r = spot(p).map((v, d) => v - mid[d]), t = [k[1] * r[2] - k[2] * r[1], k[2] * r[0] - k[0] * r[2], k[0] * r[1] - k[1] * r[0]]; arm += A * (t[0] ** 2 + t[1] ** 2 + t[2] ** 2); P.set(p, t.map(v => v * A)) }
+        if (!(arm > 0)) throw new Say('The twisted area is too small for these voxels. Use a smaller voxel or a larger patch.');
+        for (const [p, t] of P) for (let d = 0; d < 3; d++) f[ids[p] * 3 + d] += t[d] * l.size * 1000 / arm } }
     return f });
-  const load = () => loads.forEach((f, c) => F64(X.force(c), nn * 3).set(f));
+  // own weight: every cube hangs on its eight corners, as heavy as it is full
+  const en = new Int32Array(m.weight ? ne * 8 : 0), heavy = (m.weight || 0) * h ** 3 / 8; if (heavy) for (let k = 0, q = 0; k < nz; k++) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++, q++) if (cells[q] >= 0) for (let a = 0; a < 8; a++) en[cells[q] * 8 + a] = ids[i + CX[a] + (j + CY[a]) * sx + (k + CZ[a]) * sy];
+  const load = () => { const rho = F32(X.density(), ne); loads.forEach((f, c) => { const to = F64(X.force(c), nn * 3); to.set(f); if (heavy) for (let e = 0; e < ne; e++) for (let a = 0; a < 8; a++) to[en[e * 8 + a] * 3 + 2] -= heavy * rho[e] }) };
   const physical = a => F32(X.density(), ne).set(a);
   // displacements in mm and stresses in MPa for the field now in place
   const results = () => m.cases.map((_, c) => { const u = F64(X.moved(c), nn * 3), move = new Float32Array(nn), p = job0; X.stress(c, nu, p); const vm = F32(p, ne).slice();
@@ -118,7 +127,7 @@ async function run(m) {
   const job0 = need(X.take(ne * 4));
   const solveAll = async (tol, most) => { let n = 0; for (let c = 0; c < nc; c++) { const t = X.solve(c, tol, most); if (t < 0 || X.left() > Math.max(tol * 50, .05)) throw new Say('The part is not held firmly enough by its supports. Hold another face.'); n += t; await tick() } return n };
 
-  load(); physical(new Float32Array(ne).fill(1)); if (X.assemble(1, SOFT) < 0) throw new Say('The part is not held by its supports. Hold another face.');
+  physical(new Float32Array(ne).fill(1)); load(); if (X.assemble(1, SOFT) < 0) throw new Say('The part is not held by its supports. Hold another face.');
   await solveAll(1e-6, 400);
   const before = results(), full = new Float32Array(ne).fill(1);
   job = { m, v, ne, nn, ids, cells, before, tri, fields: new Map(), density: full, dims: [nx, ny, nz] };
@@ -134,9 +143,9 @@ async function run(m) {
   for (it = 1; it <= limit; it++) {
     const p = Math.min(3, 1 + Math.floor((it - 1) / 2) * .2); // half-solid material gets weaker slowly
     if (rim ? rim++ >= 8 : it > 26 && (still() || it > 46)) { if (rim) break; rim = 1 }
-    X.assemble(p, LOOSE);
+    X.assemble(p, LOOSE); if (heavy) load();
     const steps = await solveAll(1e-2, 120);
-    let s = 0; for (let c = 0; c < nc; c++) { const w = X.work(c) / (m.E * h); s += base[c] / w; X.gain(c, 1 / (base[c] * m.E * h), p, LOOSE) }
+    let s = 0; for (let c = 0; c < nc; c++) { const w = X.work(c) / (m.E * h); s += base[c] / w; X.gain(c, 1 / (base[c] * m.E * h), p, LOOSE); if (heavy) X.hang(c, 1 / (base[c] * m.E * h), heavy) }
     curve.push(s / nc); X.step(.2, rim ? 1 : 0);
     const rho = F32(X.density(), ne).slice();
     const say = { type: 'step', it, stiffness: s / nc, rim, steps, seconds: (performance.now() - t0) / 1000 };
@@ -145,17 +154,22 @@ async function run(m) {
     await tick(); if (stop) break;
   }
   // Solid or empty: keep the same share, drop loose bits, then analyse the shape that will be exported.
-  const rho = F32(X.density(), ne).slice(), cut = level(rho, m.share * ne), on = new Uint8Array(ne), seen = new Uint8Array(ne), pile = [];
+  const rho = F32(X.density(), ne).slice(), cut = level(rho, m.share * ne), on = new Uint8Array(ne), piece = new Int32Array(ne).fill(-1), useful = [], solids = [];
   for (let e = 0; e < ne; e++) on[e] = rho[e] > cut ? 1 : 0;
-  for (let q = 0; q < cells.length; q++) { const e = cells[q]; if (e >= 0 && grid[q] === 2) { seen[e] = 1; pile.push(q) } }
-  while (pile.length) { const q = pile.pop(), i = q % nx, j = Math.floor(q / nx) % ny, k = Math.floor(q / nx / ny);
-    for (const p of [cell(i - 1, j, k), cell(i + 1, j, k), cell(i, j - 1, k), cell(i, j + 1, k), cell(i, j, k - 1), cell(i, j, k + 1)]) if (p >= 0) { const e = cells[p]; if (e >= 0 && on[e] && !seen[e]) { seen[e] = 1; pile.push(p) } } }
+  // A piece is useful when a load or a face marked to stay solid is on it. A held face that carries nothing is left out.
+  const pushed = new Uint8Array(nn); for (const f of loads) for (let i = 0; i < nn; i++) if (f[i * 3] || f[i * 3 + 1] || f[i * 3 + 2]) pushed[i] = 1;
+  const wanted = new Set(); over(tri, face, new Set(m.keep), h / 2, (x, y, z, A, n) => { const c = cell(Math.floor((x - n[0] * h / 2 - o[0]) / h), Math.floor((y - n[1] * h / 2 - o[1]) / h), Math.floor((z - n[2] * h / 2 - o[2]) / h)); if (c >= 0) wanted.add(c) });
+  for (let s = 0; s < cells.length; s++) { if (cells[s] < 0 || !on[cells[s]] || piece[cells[s]] >= 0) continue; const id = useful.length, pile = [s]; piece[cells[s]] = id; useful.push(false); solids.push(false);
+    while (pile.length) { const q = pile.pop(), i = q % nx, j = Math.floor(q / nx) % ny, k = Math.floor(q / nx / ny); if (grid[q] === 2) solids[id] = true; if (wanted.has(q)) useful[id] = true;
+      if (!useful[id]) for (let a = 0; a < 8; a++) if (pushed[ids[i + CX[a] + (j + CY[a]) * sx + (k + CZ[a]) * sy]]) useful[id] = true;
+      for (const p of [cell(i - 1, j, k), cell(i + 1, j, k), cell(i, j - 1, k), cell(i, j + 1, k), cell(i, j, k - 1), cell(i, j, k + 1)]) if (p >= 0) { const e = cells[p]; if (e >= 0 && on[e] && piece[e] < 0) { piece[e] = id; pile.push(p) } } } }
+  const pieces = useful.filter(Boolean).length, idle = solids.filter((s, i) => s && !useful[i]).length;
   const crisp = new Float32Array(ne); let kept = 0;
-  for (let e = 0; e < ne; e++) { if (on[e] && seen[e]) { crisp[e] = 1; kept++ } else if (on[e]) rho[e] = 0 }
-  physical(crisp); X.assemble(1, SOFT); await solveAll(1e-5, 600);
+  for (let e = 0; e < ne; e++) { if (on[e] && useful[piece[e]]) { crisp[e] = 1; kept++ } else if (on[e]) rho[e] = 0 }
+  physical(crisp); if (heavy) load(); X.assemble(1, SOFT); await solveAll(1e-5, 600);
   const after = results();
   Object.assign(job, { rho, crisp, after, cut });
-  postMessage({ type: 'done', before: pack(before, full, m), after: pack(after, crisp, m), curve, iterations: Math.min(it, limit), share: kept / ne, elements: ne, seconds: (performance.now() - t0) / 1000, odd: v.odd, stopped: stop });
+  postMessage({ type: 'done', before: pack(before, full, m), after: pack(after, crisp, m), curve, pieces, idle, iterations: Math.min(it, limit), share: kept / ne, elements: ne, seconds: (performance.now() - t0) / 1000, odd: v.odd, stopped: stop });
 }
 const pack = (r, on) => r.map(c => { let s = 0, u = 0; for (let e = 0; e < on.length; e++) if (on[e] > .5 && c.vm[e] > s) s = c.vm[e];
   const act = active(on); for (let i = 0; i < c.move.length; i++) if (act[i] && c.move[i] > u) u = c.move[i];
@@ -224,11 +238,11 @@ function surface(rho, g, cut, organic, values, share) {
   const dens = q => { if (D[q] > 0) return R[q]; const i = q % nx, j = Math.floor(q / nx) % ny, k = Math.floor(q / nx / ny); return S(o[0] + i * g, o[1] + j * g, o[2] + k * g) - cut };
   const On = q => D[q] > 0 && R[q] > 0, step = [1, nx, nx * ny], E = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]];
   const id = new Int32Array(N).fill(-1), corner = [0, 1, nx, nx + 1, nx * ny, nx * ny + 1, nx * ny + nx, nx * ny + nx + 1];
-  let pos = new Float32Array(3e4), free = [], wall = [], nv = 0; // free: 0 stays, 1 moves, 2 slides along one wall of the part
+  let pos = new Float32Array(3e4), free = [], wall = [], nv = 0; // free: 0 stays, 1 moves, 2 is a cut edge that slides along one wall of the part and follows only other cut edges, 3 is the end of such an edge and stays
   for (let k = 0; k < nz - 1; k++) for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
     const q = i + (j + k * ny) * nx; let bits = 0; for (let c = 0; c < 8; c++) if (D[q + corner[c]] > 0 && R[q + corner[c]] > 0) bits |= 1 << c;
     if (!bits || bits === 255) continue;
-    let mx = 0, my = 0, mz = 0, m = 0, part = 0, wx = 0, wy = 0, wz = 0, bent = false; const P = [];
+    let mx = 0, my = 0, mz = 0, m = 0, part = 0, wx = 0, wy = 0, wz = 0, w0 = 0, bent = false; const P = [];
     for (const [a, b] of E) { const ia = bits >> a & 1, ib = bits >> b & 1; if (ia === ib) continue;
       const ci = ia ? a : b, co = ia ? b : a, qi = q + corner[ci], qo = q + corner[co]; let t = 2, own = false;
       if (D[qo] <= 0) { t = D[qi] / (D[qi] - D[qo]); own = true }
@@ -242,14 +256,15 @@ function surface(rho, g, cut, organic, values, share) {
       for (let p = 0; p < P.length; p += 4) { let u, v, s; const t = P[p + 3];
         if (t >= 0) { const q9 = t * 9, e0 = tri[q9 + 3] - tri[q9], e1 = tri[q9 + 4] - tri[q9 + 1], e2 = tri[q9 + 5] - tri[q9 + 2], g0 = tri[q9 + 6] - tri[q9], g1 = tri[q9 + 7] - tri[q9 + 1], g2 = tri[q9 + 8] - tri[q9 + 2]; u = e1 * g2 - e2 * g1; v = e2 * g0 - e0 * g2; s = e0 * g1 - e1 * g0 }
         else { const x = o[0] + (i + P[p]) * g, y = o[1] + (j + P[p + 1]) * g, z = o[2] + (k + P[p + 2]) * g, l = h * .5; u = S(x + l, y, z) - S(x - l, y, z); v = S(x, y + l, z) - S(x, y - l, z); s = S(x, y, z + l) - S(x, y, z - l) }
-        const l = Math.hypot(u, v, s) || 1; u /= l; v /= l; s /= l; if (t >= 0) { if (!wx && !wy && !wz) { wx = u; wy = v; wz = s } else if (u * wx + v * wy + s * wz < .97) bent = true } const dd = u * (P[p] - mx) + v * (P[p + 1] - my) + s * (P[p + 2] - mz);
+        const l = Math.hypot(u, v, s) || 1; u /= l; v /= l; s /= l; if (t >= 0) { if (!wx && !wy && !wz) { wx = u; wy = v; wz = s; w0 = t * 9 } else if (u * wx + v * wy + s * wz < .97) bent = true } const dd = u * (P[p] - mx) + v * (P[p + 1] - my) + s * (P[p + 2] - mz);
         a += u * u; b += u * v; c += u * s; d += v * v; e += v * s; f += s * s; r0 += u * dd; r1 += v * dd; r2 += s * dd }
       const A0 = d * f - e * e, A1 = c * e - b * f, A2 = b * e - c * d, det = a * A0 + b * A1 + c * A2;
       const x = (A0 * r0 + A1 * r1 + A2 * r2) / det, y = (A1 * r0 + (a * f - c * c) * r1 + (b * c - a * e) * r2) / det, z = (A2 * r0 + (b * c - a * e) * r1 + (a * d - b * b) * r2) / det, one = v => v < 0 ? 0 : v > 1 ? 1 : v;
       mx = one(mx + x); my = one(my + y); mz = one(mz + z);
     }
+    if (part && !bent) { const l = wx * (o[0] + (i + mx) * g - tri[w0]) + wy * (o[1] + (j + my) * g - tri[w0 + 1]) + wz * (o[2] + (k + mz) * g - tri[w0 + 2]); mx -= l * wx / g; my -= l * wy / g; mz -= l * wz / g } // exactly on the wall
     if (nv * 3 + 3 > pos.length) { const p = new Float32Array(pos.length * 2); p.set(pos); pos = p }
-    pos[nv * 3] = o[0] + (i + mx) * g; pos[nv * 3 + 1] = o[1] + (j + my) * g; pos[nv * 3 + 2] = o[2] + (k + mz) * g; free.push(!part ? 1 : part < m && !bent ? 2 : 0); wall.push(wx, wy, wz); id[q] = nv++;
+    pos[nv * 3] = o[0] + (i + mx) * g; pos[nv * 3 + 1] = o[1] + (j + my) * g; pos[nv * 3 + 2] = o[2] + (k + mz) * g; free.push(!part ? 1 : part === m ? 0 : bent ? 3 : 2); wall.push(wx, wy, wz); id[q] = nv++;
   }
   pos = pos.slice(0, nv * 3);
   const ix = [];
@@ -261,9 +276,9 @@ function surface(rho, g, cut, organic, values, share) {
   const index = values ? whole(pos, ix, nv) : new Uint32Array(ix);
   if (values) { // smooth, then push back, so that members keep their thickness
     const s = new Float32Array(nv * 3), c = new Uint16Array(nv);
-    for (let r = 0; r < (organic ? 20 : 6); r++) { s.fill(0); c.fill(0);
-      for (let t = 0; t < index.length; t += 3) for (let e = 0; e < 3; e++) { const a = index[t + e], b = index[t + (e + 1) % 3]; for (let d = 0; d < 3; d++) { s[a * 3 + d] += pos[b * 3 + d]; s[b * 3 + d] += pos[a * 3 + d] } c[a]++; c[b]++ }
-      const w = r & 1 ? -.53 : .5; for (let i = 0; i < nv; i++) { if (!free[i] || !c[i]) continue; const q = i * 3; let x = w * (s[q] / c[i] - pos[q]), y = w * (s[q + 1] / c[i] - pos[q + 1]), z = w * (s[q + 2] / c[i] - pos[q + 2]);
+    for (let r = 0; r < (organic ? 50 : 10); r++) { s.fill(0); c.fill(0);
+      for (let t = 0; t < index.length; t += 3) for (let e = 0; e < 3; e++) { const a = index[t + e], b = index[t + (e + 1) % 3]; for (let d = 0; d < 3; d++) { if (free[a] !== 2 || free[b] > 1) s[a * 3 + d] += pos[b * 3 + d]; if (free[b] !== 2 || free[a] > 1) s[b * 3 + d] += pos[a * 3 + d] } if (free[a] !== 2 || free[b] > 1) c[a]++; if (free[b] !== 2 || free[a] > 1) c[b]++ }
+      const w = r & 1 ? -.53 : .5; for (let i = 0; i < nv; i++) { if (!free[i] || free[i] === 3 || !c[i]) continue; const q = i * 3; let x = w * (s[q] / c[i] - pos[q]), y = w * (s[q + 1] / c[i] - pos[q + 1]), z = w * (s[q + 2] / c[i] - pos[q + 2]);
         if (free[i] === 2) { const k = x * wall[q] + y * wall[q + 1] + z * wall[q + 2]; x -= k * wall[q]; y -= k * wall[q + 1]; z -= k * wall[q + 2] } pos[q] += x; pos[q + 1] += y; pos[q + 2] += z } } }
   const mesh = { pos, index };
   if (values) mesh.values = values.map(A => { const f = sampler(A), r = new Float32Array(nv); for (let i = 0; i < nv; i++) r[i] = f(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]); return r });

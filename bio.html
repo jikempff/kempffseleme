@@ -246,6 +246,8 @@
     .lang a[aria-current] { color: var(--fg); font-weight: 500; }
     @media (hover: hover) { .lang a:hover { color: var(--fg); } }
     .lang a + a::before { content: '/'; color: var(--muted); font-weight: 400; margin: 0 0.4em; }
+    .lang a:first-child { padding-right: 0.4em; }
+    .lang a + a::before { margin-left: 0; }
     .social-icons .lang { margin-left: clamp(4px, 0.6vw, 12px); }
     .social-icons .lang a:is(:hover, :active) { opacity: 1; transform: none; }
     .lang-top { display: none; }
@@ -801,8 +803,8 @@
       .bio-photo { transition: none; }
     }
 
-    /* ── Desktop: fixed layout with internal scroll ── */
-    @media (min-width: 861px) {
+    /* ── Desktop, and phones in landscape: fixed layout with internal scroll ── */
+    @media (min-width: 861px), (min-width: 541px) and (orientation: landscape) {
       body { height: 100%; overflow: hidden; }
       .shell { height: 100vh; }
     }
@@ -814,8 +816,16 @@
       .contact-link { margin-top: clamp(16px, 2 * var(--menu-vw), 44px); }
     }
 
+    /* ── Phones in landscape: the page beside the menu, not below it ── */
+    @media (min-width: 541px) and (max-width: 860px) and (orientation: landscape) {
+      :root { --sw: calc(env(safe-area-inset-left, 0px) + max(32vw, 250px)); }
+    }
+    @media (min-width: 541px) and (max-width: 860px) and (min-height: 541px) and (orientation: landscape) {
+      .play-info { width: 240px; white-space: normal; text-wrap: balance; }
+    }
+
     /* ── Tablet (portrait) ── */
-    @media (max-width: 860px) {
+    @media (max-width: 540px), (max-width: 860px) and (orientation: portrait) {
       :root { --sw: 100%; }
       .shell { flex-direction: column; min-height: 100dvh; }
       .sidebar {
@@ -836,15 +846,18 @@
       .sidebar { --vh: calc((100dvh - env(safe-area-inset-bottom, 0px)) / 100); }
       .sidebar { --nav-size: min(clamp(1.8rem, 3.2vw, 3.8rem), calc(4.9 * var(--vh))); padding-top: calc(2 * var(--vh)); padding-bottom: calc(2 * var(--vh)); }
       .logo-btn { margin-bottom: calc(3 * var(--vh)); }
-      /* Closer lines on the lowest screens keep the icons above the play buttons */
-      nav a { padding: clamp(0px, calc((100 * var(--vh) - 320px) / 70), 2px) 0; }
+      /* Ten lines share the height left between the logo and the play buttons */
+      nav a { padding: 0; line-height: min(1.22em + 4px, calc((81 * var(--vh) - 76px) / 10)); }
       .logo-btn svg { width: calc(9 * var(--vh)); height: calc(9 * var(--vh)); }
       .contact-link { margin-top: calc(2 * var(--vh)); }
       .social-icons { margin-top: calc(3 * var(--vh)); }
       .play-switch, .play-info { bottom: max(20px, calc(env(safe-area-inset-bottom, 0px) + 4px)); }
       .social-icons svg { width: 16px; height: 16px; }
+      .shell, .content { height: 100dvh; }
+      .content:not(.play-active) { padding-right: max(var(--content-pad), calc(env(safe-area-inset-right, 0px) + 20px)); }
     }
     @media (max-height: 540px) { .play-info { background: var(--bg); } }
+    @media (max-height: 540px) and (min-width: 541px) { .social-icons { margin-top: calc(2 * var(--vh)); } }
 
     /* ── Mobile logo + hamburger (hidden on desktop) ── */
     .top-strip { display: none; }

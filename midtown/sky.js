@@ -1,57 +1,7 @@
-// The sky a pedestrian keeps, and a small genetic search for a shape that gives back more of it.
+// A small genetic search for a shape with the same floor area and a better daylight score.
 // A mass is a list of [z0, z1, area, polygons], in the lot's own coordinates and unit.
-const RAD = Math.PI / 180, EYE = 5, AZ = [];
-for (let a = -60; a <= 60; a += 10) AZ.push(a * RAD);
-// Light from high in the sky counts most: full weight from 70 degrees up, 0.3 below.
-export const ALT = [0, 10, 20, 30, 40, 50, 60, 70, 80, 90].map((a) => ({ a: a * RAD, w: a >= 70 ? 1 : 0.3 }));
-const TOTAL = ALT.reduce((s, r) => s + r.w, 0) * AZ.length;
-
 const ringArea = (r) => { let s = 0; for (let i = 0; i < r.length; i++) { const a = r[i], b = r[(i + 1) % r.length]; s += a[0] * b[1] - b[0] * a[1]; } return Math.abs(s) / 2; };
 export const areaOf = (polys) => polys.reduce((s, p) => s + p.reduce((t, r, i) => t + (i ? -1 : 1) * ringArea(r), 0), 0);
-
-// Three points on the centreline of every street the lot faces.
-export function observers(lot, streets, eye) {
-  const pts = lot.flatMap((p) => p[0]), out = [];
-  for (const s of streets) {
-    const tx = -s.o[1], ty = s.o[0], at = pts.map((p) => (p[0] - s.p[0]) * tx + (p[1] - s.p[1]) * ty);
-    const lo = Math.min(...at), hi = Math.max(...at);
-    for (const k of [0.15, 0.5, 0.85]) {
-      const u = lo + (hi - lo) * k;
-      out.push({ x: s.p[0] + s.o[0] * s.w / 2 + tx * u, y: s.p[1] + s.o[1] * s.w / 2 + ty * u, z: eye ?? EYE, n: Math.atan2(-s.o[1], -s.o[0]) });
-    }
-  }
-  return out;
-}
-
-// Every wall crossed in one direction, as [distance, bottom, top].
-function crossings(mass, o, az) {
-  const dx = Math.cos(o.n + az), dy = Math.sin(o.n + az), out = [];
-  for (const [z0, z1, , polys] of mass) for (const p of polys) for (const r of p) for (let i = 0; i < r.length; i++) {
-    const a = r[i], b = r[(i + 1) % r.length], ex = b[0] - a[0], ey = b[1] - a[1], den = dx * ey - dy * ex;
-    if (Math.abs(den) < 1e-9) continue;
-    const ax = a[0] - o.x, ay = a[1] - o.y, t = (ax * ey - ay * ex) / den, u = (ax * dy - ay * dx) / den;
-    if (t > 1e-6 && u >= 0 && u <= 1) out.push([t, z0, z1]);
-  }
-  return out;
-}
-// Distance along the ground at which a ray meets a wall, or Infinity for open sky.
-function meets(walls, o, alt) {
-  const k = Math.tan(alt); let best = Infinity;
-  if (alt > 89 * RAD) return best;
-  for (const [t, z0, z1] of walls) { const z = o.z + t * k; if (z >= z0 && z <= z1 && t < best) best = t; }
-  return best;
-}
-export function rays(mass, o) {
-  const out = [];
-  for (const az of AZ) { const w = crossings(mass, o, az); for (const r of ALT) out.push({ x: Math.cos(o.n + az), y: Math.sin(o.n + az), alt: r.a, w: r.w, hit: meets(w, o, r.a) }); }
-  return out;
-}
-// Weighted share of open sky at the worst of the observers.
-export function sky(mass, obs) {
-  let share = 2, at = null;
-  for (const o of obs) { const s = rays(mass, o).reduce((t, r) => t + (r.hit === Infinity ? r.w : 0), 0) / TOTAL; if (s < share) { share = s; at = o; } }
-  return { share, at };
-}
 
 /* ---------- the search ---------- */
 function half(r, nx, ny, c) { // keep the side where x*nx + y*ny <= c
@@ -93,9 +43,9 @@ export function maker({ legal, lot, streets, floor, target, lotArea, cap }) {
 }
 export const floorArea = (mass, floor) => mass.reduce((s, m) => s + areaOf(m[3]) * (m[1] - m[0]) / floor, 0);
 
-// Fitness is open sky, less a little for height, so that equal skies go to the lower shape.
-export function* search(make, obs, rnd = Math.random, size = 40, generations = 30) {
-  const fit = (v) => { const m = make(v); return { v, m, s: m ? sky(m.mass, obs).share : 0, f: 0 }; };
+// measure(mass) is the daylight score from 0 to 1. Fitness takes off a little for height, so that equal scores go to the lower shape.
+export function* search(make, measure, rnd = Math.random, size = 40, generations = 30) {
+  const fit = (v) => { const m = make(v); return { v, m, s: m ? measure(m.mass) : 0, f: 0 }; };
   // The plain stack is in the first generation, so the result is never worse than it.
   const plain = [1, 1, 1, 0, 0], h0 = make(plain)?.cap ?? 1;
   const rate = (x) => { x.f = x.m ? x.s - 0.02 * (x.m.cap / h0 - 1) : -1; return x; };

@@ -96,7 +96,9 @@
       --line:     #d8d8d8;  /* hairlines, decorative only */
       --wash:     #f6f6f6;  /* behind pictures while they load */
       --sw:       40vw;
-      --nav-size: clamp(1.8rem, 3.2vw, 3.8rem);
+      /* The menu grows with the window, but only as far as its height allows */
+      --menu-vw:  min(1vw, 1.6vh);
+      --nav-size: clamp(1.8rem, 3.2 * var(--menu-vw), 3.8rem);
       --content-pad: clamp(32px, 4vw, 80px);
       --bio-gap:  clamp(14px, 1.5vw, 24px);
     }
@@ -149,7 +151,7 @@
     /* Logo */
     .logo-btn {
       display: block;
-      margin-bottom: clamp(32px, 3.5vw, 60px);
+      margin-bottom: clamp(32px, 3.5 * var(--menu-vw), 60px);
       cursor: pointer;
       background: none;
       border: none;
@@ -157,8 +159,8 @@
       line-height: 0;
     }
     .logo-btn svg {
-      width: clamp(54px, 5vw, 90px);
-      height: clamp(54px, 5vw, 90px);
+      width: clamp(54px, 5 * var(--menu-vw), 90px);
+      height: clamp(54px, 5 * var(--menu-vw), 90px);
       fill: var(--fg);
       display: block;
     }
@@ -217,13 +219,13 @@
       filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 2px #fff);
     }
 
-    .contact-link { margin-top: clamp(16px, 1.8vw, 36px); }
+    .contact-link { margin-top: clamp(16px, 1.8 * var(--menu-vw), 36px); }
 
     /* Social icons — directly below nav */
     .social-icons {
       display: flex;
       gap: clamp(11px, 1vw, 20px);
-      margin-top: clamp(22px, 2.2vw, 40px);
+      margin-top: clamp(22px, 2.2 * var(--menu-vw), 40px);
       align-items: center;
     }
     .social-icons a {
@@ -806,9 +808,9 @@
 
     /* ── Large screens (27"+) ── */
     @media (min-width: 1600px) {
-      .social-icons { gap: clamp(14px, 1.2vw, 22px); margin-top: clamp(32px, 2.5vw, 48px); }
+      .social-icons { gap: clamp(14px, 1.2vw, 22px); margin-top: clamp(22px, 2.5 * var(--menu-vw), 48px); }
       .social-icons svg { width: clamp(18px, 1.4vw, 26px); height: clamp(18px, 1.4vw, 26px); }
-      .contact-link { margin-top: clamp(28px, 2vw, 44px); }
+      .contact-link { margin-top: clamp(16px, 2 * var(--menu-vw), 44px); }
     }
 
     /* ── Tablet (portrait) ── */

@@ -16,12 +16,17 @@ const curveOf = (w) => CURVE[w <= 70 ? 60 : w <= 90 ? 80 : 100];
 const at = (c, d) => { const i = Math.min(17, Math.floor(d)); return c[i] + (c[i + 1] - c[i]) * (d - i); };
 export const up = (half, deg) => half * TAN[deg];
 
-// Two viewpoints for every street front. f is the front's length on the centreline, c its near end, t its direction.
+// The viewpoints of every street front. f is the front's length on the centreline, c its near end, t its direction, h half the street.
+// Up to 250 ft there are two, each looking one way. Up to 500 ft the same two look both ways, over the whole front (81-275(a)(1)).
+// Beyond that, a third one stands half-way and covers what lies between the other two (81-275(a)(2)).
+// Columns lo to hi are 5 ft wide, low and high 25 ft wide, counted from the point opposite the viewpoint.
 export function vantages(fronts) {
-  return fronts.flatMap((e, i) => [0, 1].map((side) => {
-    const [x, y] = e.t, k = side ? -1 : 1, far = side ? 0 : e.f, half = e.w / 2, h = VANTAGE - e.f;
-    return { front: i, side, n: e.n, l: e.l, w: e.w, half, wide: e.f > VANTAGE, x: e.c[0] + x * (far - k * VANTAGE), y: e.c[1] + y * (far - k * VANTAGE),
-      d: [x * k, y * k], s: [-y, x], near: h, edge: h * half / (half + BOUNDARY), curve: curveOf(e.w) };
+  return fronts.flatMap((e, i) => (e.f > 2 * VANTAGE ? [0, 1, 2] : [0, 1]).map((side) => {
+    const [x, y] = e.t, k = side === 1 ? -1 : 1, half = e.h ?? e.w / 2, at = side === 2 ? e.f / 2 : side ? VANTAGE : e.f - VANTAGE, near = VANTAGE - e.f;
+    const edge = side === 2 ? VANTAGE - e.f / 2 : e.f > 2 * VANTAGE ? 0 : near < 0 ? near : near * half / (half + BOUNDARY), end = side === 2 ? -edge : VANTAGE;
+    const first = (s) => Math.ceil((edge - s / 2) / s - 1e-9);
+    return { front: i, side, street: e.g ?? i, n: e.n, l: e.l, f: e.f, w: e.w, half, x: e.c[0] + x * at, y: e.c[1] + y * at, d: [x * k, y * k], s: [-y, x],
+      both: edge < 0, edge, end, lo: first(5), hi: side === 2 ? -first(5) : CELLS, low: first(25), high: side === 2 ? -first(25) : 10, curve: side === 2 ? null : curveOf(e.w) };
   }));
 }
 // Where a point of the building falls on the chart.
@@ -31,13 +36,13 @@ const EPS = 1e-6, NEAR = .01;
 // The building as upright strips [x0, x1, low at x0, low at x1, high at x0, high at x1]. From the ground, roofs hide behind walls.
 function strips(v, mass) {
   const out = [], put = (a, b, z0, z1) => { let [d0, s0] = see(v, ...a), [d1, s1] = see(v, ...b);
-    if (d0 <= NEAR && d1 <= NEAR) return;
-    if (d0 < NEAR) { const t = (NEAR - d0) / (d1 - d0); d0 = NEAR; s0 += (s1 - s0) * t; } else if (d1 < NEAR) { const t = (NEAR - d1) / (d0 - d1); d1 = NEAR; s1 += (s0 - s1) * t; }
+    if (!v.both && d0 <= NEAR && d1 <= NEAR) return;
+    if (v.both); else if (d0 < NEAR) { const t = (NEAR - d0) / (d1 - d0); d0 = NEAR; s0 += (s1 - s0) * t; } else if (d1 < NEAR) { const t = (NEAR - d1) / (d0 - d1); d1 = NEAR; s1 += (s0 - s1) * t; }
     if (s0 < .5 || s1 < .5) return;
     const x0 = d0 * v.half / s0, x1 = d1 * v.half / s1, k0 = v.half / s0, k1 = v.half / s1;
     out.push(x0 <= x1 ? [x0, x1, z0 * k0, z0 * k1, z1 * k0, z1 * k1] : [x1, x0, z0 * k1, z0 * k0, z1 * k1, z1 * k0]); };
   if (mass.tri) { const p = mass.tri; for (let i = 0; i < p.length; i += 9) {
-    const q = []; for (let j = 0; j < 9; j += 3) { const [d, s] = see(v, p[i + j], p[i + j + 1]); if (d < NEAR || s < .5) break; q.push([d * v.half / s, p[i + j + 2] * v.half / s]); }
+    const q = []; for (let j = 0; j < 9; j += 3) { const [d, s] = see(v, p[i + j], p[i + j + 1]); if (!v.both && d < NEAR || s < .5) break; q.push([d * v.half / s, p[i + j + 2] * v.half / s]); }
     if (q.length < 3) continue; q.sort((a, b) => a[0] - b[0]); const [a, b, c] = q;
     const t = c[0] - a[0] < EPS ? 0 : (b[0] - a[0]) / (c[0] - a[0]), m = a[1] + (c[1] - a[1]) * t, lo = Math.min(m, b[1]), hi = Math.max(m, b[1]);
     if (c[0] - a[0] < EPS) { const s = q.map((r) => r[1]); out.push([a[0], c[0], Math.min(...s), Math.min(...s), Math.max(...s), Math.max(...s)]); continue; }
@@ -46,21 +51,21 @@ function strips(v, mass) {
   return out;
 }
 // Marks every cell of a grid that any part of the building touches (81-274(a)(3)).
-function touch(list, step, count, rows) {
-  const n = rows.length - 1, hit = new Uint8Array(count * n);
+function touch(list, step, from, to, rows) {
+  const n = rows.length - 1, hit = new Uint8Array(Math.max(0, to - from) * n);
   for (const [x0, x1, a0, a1, b0, b1] of list) {
-    const w = x1 - x0, flat = w < EPS, i1 = Math.min(count - 1, Math.floor((x1 - EPS) / step));
-    for (let i = Math.max(0, Math.floor((x0 + EPS) / step)); i <= i1; i++) {
+    const w = x1 - x0, flat = w < EPS, i1 = Math.min(to - 1, Math.floor((x1 - EPS) / step));
+    for (let i = Math.max(from, Math.floor((x0 + EPS) / step)); i <= i1; i++) {
       const u0 = flat ? 0 : Math.max(0, (i * step - x0) / w), u1 = flat ? 0 : Math.min(1, ((i + 1) * step - x0) / w);
       const A0 = a0 + (a1 - a0) * u0, A1 = a0 + (a1 - a0) * u1, B0 = b0 + (b1 - b0) * u0, B1 = b0 + (b1 - b0) * u1, top = Math.max(B0, B1), low = Math.min(A0, A1);
       if (top <= rows[0]) continue;
       for (let j = 0; j < n; j++) {
-        if (hit[i * n + j] || rows[j] >= top - EPS || rows[j + 1] <= low + EPS) continue;
+        if (hit[(i - from) * n + j] || rows[j] >= top - EPS || rows[j + 1] <= low + EPS) continue;
         // the stretch of this column where the strip is above the cell's floor, and the one where it is below its ceiling
         let p = 0, q = 1; const y = rows[j], z = rows[j + 1];
         if (B0 < y) p = Math.max(p, (y - B0) / (B1 - B0)); if (B1 < y) q = Math.min(q, (y - B0) / (B1 - B0));
         if (A0 > z) p = Math.max(p, (z - A0) / (A1 - A0)); if (A1 > z) q = Math.min(q, (z - A0) / (A1 - A0));
-        if (p <= q + 1e-9) hit[i * n + j] = 1;
+        if (p <= q + 1e-9) hit[(i - from) * n + j] = 1;
       }
     }
   }
@@ -68,29 +73,29 @@ function touch(list, step, count, rows) {
 }
 // One chart: the blocked subsquares above 70 degrees, 5 ft by 1 degree, and the score they leave.
 export function chart(v, mass) {
-  const list = strips(v, mass), hit = touch(list, 5, CELLS, Array.from({ length: DEGS + 1 }, (_, j) => j === DEGS ? 1e9 : v.half * TAN[70 + j]));
-  const i0 = Math.max(0, Math.ceil((v.edge - 2.5) / 5 - 1e-9)), avail = .1 * (CELLS - i0) * DEGS; let n = 0, profile = 0;
-  for (let i = i0; i < CELLS; i++) for (let j = 0; j < DEGS; j++) if (hit[i * DEGS + j]) { n++;
-    if (j >= 2 && i * 5 + 5 >= at(v.curve, j - 1.5)) { const c = Math.floor((250 - i * 5 - 2.5) / 25); if (c < 8) profile += WEIGHT[(j - 2) >> 1][c]; } }
-  const low = touch(list, 25, 10, [0, 10, 20, 30, 40, 50, 60, 70].map((d) => v.half * TAN[d])); let open = 0;
-  for (let i = Math.max(0, Math.ceil((v.edge - 12.5) / 25 - 1e-9)); i < 10; i++) for (let j = 0; j < 7; j++) if (!low[i * 7 + j]) open++;
+  const list = strips(v, mass), hit = touch(list, 5, v.lo, v.hi, Array.from({ length: DEGS + 1 }, (_, j) => j === DEGS ? 1e9 : v.half * TAN[70 + j])), avail = .1 * hit.length; let n = 0, profile = 0;
+  for (let i = v.lo; i < v.hi; i++) for (let j = 0; j < DEGS; j++) if (hit[(i - v.lo) * DEGS + j]) { n++;
+    if (v.curve && j >= 2 && i * 5 + 5 >= at(v.curve, j - 1.5)) { const c = Math.floor((250 - i * 5 - 2.5) / 25); if (c < 8) profile += WEIGHT[(j - 2) >> 1][c]; } }
+  const low = touch(list, 25, v.low, v.high, [0, 10, 20, 30, 40, 50, 60, 70].map((d) => v.half * TAN[d])), open = low.reduce((a, x) => a + !x, 0);
   const parts = { available: avail, blocked: -.1 * n, credit: .3 * open, profile: -.1 * profile };
-  return { hit, low, i0, parts, score: v.wide ? null : 100 * (avail - .1 * n + .3 * open - .1 * profile) / avail };
+  return { hit, low, parts, score: avail ? 100 * (avail - .1 * n + .3 * open - .1 * profile) / avail : null };
 }
-// Each street is the mean of its two views, and the lot is the mean of its streets by length (81-274(h)).
+// Each front is the mean of its views. A street is the mean of its fronts and the lot the mean of its streets, by length (81-274(h)).
 export function evaluate(mass, vs) {
-  const views = vs.map((v) => chart(v, mass)), streets = []; let sum = 0, len = 0, whole = vs.length > 0;
-  for (let i = 0; i < vs.length; i += 2) { if (vs[i].wide) { whole = false; streets.push(null); continue; }
-    const s = (views[i].score + views[i + 1].score) / 2; streets.push(s); sum += s * vs[i].l; len += vs[i].l; }
-  const score = len ? sum / len : null;
-  return { views, streets, score, whole, passes: whole && score >= PASS && streets.every((s) => s >= EACH) };
+  const views = vs.map((v) => chart(v, mass)), fronts = [], roads = []; let sum = 0, len = 0;
+  vs.forEach((v, i) => { const s = views[i].score; if (s === null) return; const f = fronts[v.front] ??= { s: 0, n: 0, l: v.l, street: v.street }; f.s += s; f.n++; });
+  for (const f of fronts) { if (!f) continue; const s = f.s / f.n, r = roads[f.street] ??= { s: 0, l: 0 }; r.s += s * f.l; r.l += f.l; sum += s * f.l; len += f.l; }
+  const streets = roads.filter(Boolean).map((r) => r.s / r.l), score = len ? sum / len : null;
+  return { views, fronts: fronts.map((f) => f.s / f.n), streets, score, passes: score >= PASS && streets.every((s) => s >= EACH) };
 }
+// What the search looks for, from 0 to 1: the score, with full marks at 90, less a fine for failing the lot or a street.
+export const rank = (e) => (Math.min(e.score, 90) + 0.05 * Math.max(0, e.score - 90) - 0.5 * Math.max(0, PASS - e.score) - 0.5 * Math.max(0, EACH - Math.min(...e.streets))) / 100;
 // The lines of the building on the chart, as [x0, y0, x1, y1]. Each item is [point, point] with points [x, y, z].
 export function trace(v, segs) {
   const out = [];
   for (const [a, b] of segs) { let p = see(v, a[0], a[1]), q = see(v, b[0], b[1]), za = a[2], zb = b[2];
-    if (p[0] < 0 && q[0] < 0) continue;
-    if (p[0] < 0 || q[0] < 0) { const t = p[0] / (p[0] - q[0]), m = [0, p[1] + (q[1] - p[1]) * t], z = za + (zb - za) * t; if (p[0] < 0) { p = m; za = z; } else { q = m; zb = z; } }
+    if (!v.both && p[0] < 0 && q[0] < 0) continue;
+    if (!v.both && (p[0] < 0 || q[0] < 0)) { const t = p[0] / (p[0] - q[0]), m = [0, p[1] + (q[1] - p[1]) * t], z = za + (zb - za) * t; if (p[0] < 0) { p = m; za = z; } else { q = m; zb = z; } }
     if (p[1] < .5 || q[1] < .5) continue;
     out.push([p[0] * v.half / p[1], za * v.half / p[1], q[0] * v.half / q[1], zb * v.half / q[1]]); }
   return out;

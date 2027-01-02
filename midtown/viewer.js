@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'orbit';
-import { maker, search, floorArea, areaOf } from './sky.js?v=3';
-import { vantages, evaluate, trace, up, VANTAGE, PASS, EACH, TOP } from './daylight.js?v=1';
+import { maker, search, floorArea, areaOf, SLIM } from './sky.js?v=4';
+import { vantages, evaluate, rank, trace, up, VANTAGE, PASS, EACH, TOP } from './daylight.js?v=2';
 
 const $=i=>document.getElementById(i), V=(x,y,z)=>new THREE.Vector3(x,y,z);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const INK='#0a0a0a', GREY='#c4c4c4', DATA='data/', VER='?v=5', PINK='#ff00b1', CYAN='#30d6ff', ORANGE='#ff8000';
+const INK='#0a0a0a', GREY='#c4c4c4', DATA='data/', VER='?v=6', PINK='#ff00b1', CYAN='#30d6ff', ORANGE='#ff8000';
 // A is the area on screen, L its lots, B the buildings around them, cur the open lot (null on the map).
 // mode is what the map shows: the buildings standing today, or the volume zoning allows.
 let mode='today', AREAS=[], A=null, L=[], B=null, cur=null, cut=null, pick=null, metric=false, tags=[], files={};
@@ -15,6 +15,7 @@ const on=k=>$('l-'+k).checked, tone=d=>d.s===2?INK:d.s===1?CYAN:PINK;
 const FT=.3048;
 const num=n=>Math.round(n).toLocaleString('en-US');
 const storey=()=>cur?.floor||A.floor;   // some uses have their own floor height
+const more=()=>A.ground?A.ground-A.floor:0, levelOf=n=>n>0?n*storey()+more():0;   // and some cities ask for a higher ground floor
 const conv=(v,p)=>A.unit==='m'?(metric?v:v/FT**p):(metric?v*FT**p:v);
 const len=v=>num(conv(v,1))+(metric?' m':' ft');
 const area=v=>num(conv(v,2))+(metric?' m²':' sq ft');
@@ -87,7 +88,7 @@ const add=(p,m,name='')=>{if(!p.length)return null;const g=new THREE.BufferGeome
   if(m.userData.draws)g.computeVertexNormals();const x=m.isLineBasicMaterial?new THREE.LineSegments(g,m):new THREE.Mesh(g,m);x.name=name;if(m.userData.draws)x.castShadow=x.receiveShadow=true;world.add(x);return x};
 const free=g=>{g.traverse(o=>{o.geometry&&o.geometry.dispose();o.material&&o.material.dispose()});g.removeFromParent()};
 const clip=(sl,from,to)=>sl.filter(s=>s[0]<to&&s[1]>from).map(s=>[Math.max(s[0],from),Math.min(s[1],to),s[3]]);
-const everyFloor=(a,b)=>{const f=storey(),o=[];for(let z=Math.ceil((a+.01*f)/f)*f;z<=b+.01*f;z+=f)o.push(z);return o};
+const everyFloor=(a,b)=>{const f=storey(),g=more(),o=[];for(let z=Math.max(1,Math.ceil((a-g+.01*f)/f))*f+g;z<=b+.01*f;z+=f)o.push(z);return o};
 // Where a volume steps back: the edge of the roof below and the foot of the walls above.
 // Steps that fall between two floors are drawn only when they take off a visible part of the plate,
 // and only along the walls that really step.
@@ -96,8 +97,8 @@ function apart(ps,other,x,y,z,p){const N=24,e=A.unit==='m'?.15:.5;
   for(const q of ps)for(const r of q)r.forEach((a,i)=>{const b=r[(i+1)%r.length],at=t=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];let from=null;
     for(let k=0;k<=N;k++){const free=k<N&&!onEdge(...at((k+.5)/N),other,e);if(free&&from===null)from=k;if(!free&&from!==null){const u=at(from/N),v=at(k/N);p.push(u[0]+x,u[1]+y,z,v[0]+x,v[1]+y,z);from=null}}})}
 function steps(list,x=0,y=0,ok=()=>true){
-  const p=[],f=storey();
-  for(let i=1;i<list.length;i++){const a=list[i-1],b=list[i],z=b[0],A0=areaOf(a[2]),cut=(A0-areaOf(b[2]))/A0,level=Math.abs(z/f-Math.round(z/f))<.01;
+  const p=[],f=storey(),g=more();
+  for(let i=1;i<list.length;i++){const a=list[i-1],b=list[i],z=b[0],A0=areaOf(a[2]),cut=(A0-areaOf(b[2]))/A0,level=Math.abs((z-g)/f-Math.round((z-g)/f))<.01;
     if(!level&&cut>.025&&ok(z)){apart(a[2],b[2],x,y,z,p);apart(b[2],a[2],x,y,z,p)}
     if(level&&cut>.001&&ok(z)){lines([a],x,y,()=>[z],false,p);lines([b],x,y,()=>[z],false,p)}}
   return p}
@@ -108,8 +109,10 @@ const ground=(reach,c,gap)=>{const x=add([-reach,-reach,-.6, reach,-reach,-.6, r
 /* ---------- the map: every lot of the area ---------- */
 let hits=[], mark=null, thin=null;   // thin: the map's ink, lighter when the lots are small on screen
 // Leave out edges that would run into each other at this scale.
-const sparse=d=>{const gap=A.floor*2.5;let last=0;return(a,b)=>b===d.tall||b-last>=gap&&d.tall-b>=gap?(last=b,[b]):[]};
+const sparse=d=>{const gap=A.floor*2.5,tall=highest(d);let last=0;return(a,b)=>b===tall||b-last>=gap&&tall-b>=gap?(last=b,[b]):[]};
 const shown=d=>mode==='today'||on('s'+d.s);
+// The volume drawn for a lot: the slender shape found for it, or the plain fill from the ground up.
+const volume=d=>!on('plain')&&d.b||d.v, highest=d=>{const v=d.s<2&&volume(d);return v?.length?v[v.length-1][1]:0};
 function buildMap(){
   hits=[];
   const group={},ink=[],flat=[],flatInk=[],own=[];
@@ -126,7 +129,7 @@ function buildMap(){
       const [x,y]=d.at;
       if(d.s===2){const a=flat.length;solid([[0,1,d.lot]],x,y,flat);own.push([a,flat.length,d]);lines([[0,1,d.lot]],x,y,(a,b)=>[b],false,flatInk);continue}
       const g=group[d.s]??={d,p:[],own:[]},a=g.p.length;
-      solid(d.v,x,y,g.p);g.own.push([a,g.p.length,d]);const seen=sparse(d),at=new Set();lines(d.v,x,y,(a,b)=>{const o=seen(a,b);o.forEach(z=>at.add(z));return a===0?[0,...o]:o},true,ink);ink.push(...steps(d.v,x,y,z=>at.has(z)))}
+      const v=volume(d);solid(v,x,y,g.p);g.own.push([a,g.p.length,d]);const seen=sparse(d),at=new Set();lines(v,x,y,(a,b)=>{const o=seen(a,b);o.forEach(z=>at.add(z));return a===0?[0,...o]:o},true,ink);ink.push(...steps(v,x,y,z=>at.has(z)))}
     for(const g of Object.values(group))hits.push({m:add(g.p,fill(g.d,4)),own:g.own});
     if(flat.length){hits.push({m:add(flat,mat(INK)),own});add(flatInk,lin(INK))}
     thin=add(ink,lin(INK,.99))?.material;
@@ -138,7 +141,7 @@ function buildMap(){
 // Pink on the lot under the pointer or finger.
 function ring3(d){if(mark){free(mark);mark=null}
   if(d&&!cur){mark=new THREE.Group();const own=mode==='today'&&B?B.buildings.filter(b=>b.on.includes(d.id)):[],[x,y]=d.at,flat=d.s===2||mode==='today';
-    const p=flat?own.reduce((p,b)=>blines(b,0,0,p),lines([[0,3,d.lot]],x,y,(a,b)=>[a+.5,b+.5])):lines(d.v,x,y,(a,b)=>[a+.5,b+.5]),f=flat?own.reduce((p,b)=>bsolid(b,0,0,p),solid([[0,.5,d.lot]],x,y)):solid(d.v,x,y);
+    const p=flat?own.reduce((p,b)=>blines(b,0,0,p),lines([[0,3,d.lot]],x,y,(a,b)=>[a+.5,b+.5])):lines(volume(d),x,y,(a,b)=>[a+.5,b+.5]),f=flat?own.reduce((p,b)=>bsolid(b,0,0,p),solid([[0,.5,d.lot]],x,y)):solid(volume(d),x,y);
     const geo=p=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));return g};
     const o=new THREE.LineSegments(geo(p),lin(mode==='today'?PINK:INK)),m=new THREE.Mesh(geo(f),mat(PINK,mode==='today'?.12:.3));o.renderOrder=3;m.renderOrder=2;o.material.depthTest=m.material.depthTest=false;mark.add(m,o);S.add(mark)}draw()}
 
@@ -167,21 +170,21 @@ function sight(d){
   const i=Math.min(eye,d.vs.length-1),v=d.vs[i],c=scoreOf(d,what(d)).views[i],P=(x,z,k=1)=>[v.x+(v.d[0]*x+v.s[0]*v.half)*k,v.y+(v.d[1]*x+v.s[1]*v.half)*k,z*k];
   d.vs.forEach((w,j)=>{const on=j===i,r=on?7:5,ring=[];for(let k=0;k<20;k++)for(const q of[k,k+1])ring.push(w.x+r*Math.cos(q*Math.PI/10),w.y+r*Math.sin(q*Math.PI/10),.8);
     add(ring,lin(on?PINK:INK));if(on){const disc=[];for(let k=0;k<20;k++)disc.push(w.x,w.y,.7,...ring.slice(k*6,k*6+6));add(disc,mat(PINK))}
-    tag(w.x,w.y,0,`view ${j+1}`,on?'key eye':'eye')});
-  const line=[],far=[v.x+v.d[0]*VANTAGE,v.y+v.d[1]*VANTAGE];line.push(v.x,v.y,.8,...far,.8);
-  for(let x=0;x<=VANTAGE;x+=25){const a=x%125?3:7,q=[v.x+v.d[0]*x,v.y+v.d[1]*x];line.push(q[0]-v.s[0]*a,q[1]-v.s[1]*a,.8,q[0]+v.s[0]*a,q[1]+v.s[1]*a,.8)}
-  add(line,lin(INK));tag(v.x+v.d[0]*VANTAGE*.5,v.y+v.d[1]*VANTAGE*.5,0,len(VANTAGE));
+    if(d.vs.length<5||w.front===v.front)tag(w.x,w.y,0,`view ${j+1}`,on?'key eye':'eye')});
+  const line=[],far=Math.min(v.end,VANTAGE),back=Math.min(0,v.edge),Q=x=>[v.x+v.d[0]*x,v.y+v.d[1]*x];line.push(...Q(back),.8,...Q(far),.8);
+  for(let x=Math.ceil(back/25)*25;x<=far;x+=25){const a=x%125?3:7,q=Q(x);line.push(q[0]-v.s[0]*a,q[1]-v.s[1]*a,.8,q[0]+v.s[0]*a,q[1]+v.s[1]*a,.8)}
+  add(line,lin(INK));if(v.side<2)tag(...Q(VANTAGE*.5),0,len(VANTAGE));
   // blocked subsquares, the 70 degree line and the profile curve, a little in front of the street line
-  const cells=[],z=g=>up(v.half,g),near=.985;for(let x=c.i0;x<50;x++)for(let j=0;j<TOP-70;j++)if(c.hit[x*20+j]){const a=P(x*5,z(70+j),near),b=P(x*5+5,z(70+j),near),e=P(x*5+5,z(71+j),near),f=P(x*5,z(71+j),near);cells.push(...a,...b,...e,...a,...e,...f)}
+  const cells=[],z=g=>up(v.half,g),near=.985;for(let x=v.lo;x<v.hi;x++)for(let j=0;j<TOP-70;j++)if(c.hit[(x-v.lo)*20+j]){const a=P(x*5,z(70+j),near),b=P(x*5+5,z(70+j),near),e=P(x*5+5,z(71+j),near),f=P(x*5,z(71+j),near);cells.push(...a,...b,...e,...a,...e,...f)}
   const m=mat(PINK,.16);m.depthTest=false;const q=add(cells,m);if(q)q.renderOrder=3;
-  const top=[],base=[...P(Math.max(0,v.edge),z(70),near),...P(VANTAGE,z(70),near)];for(let k=0;k<TOP-72;k++)top.push(...P(v.curve[k],z(72+k),near),...P(v.curve[k+1],z(73+k),near));
+  const top=[],base=[...P(v.edge,z(70),near),...P(v.end,z(70),near)];if(v.curve)for(let k=0;k<TOP-72;k++)top.push(...P(v.curve[k],z(72+k),near),...P(v.curve[k+1],z(73+k),near));
   for(const [p,col] of[[top,PINK],[base,INK]]){const l=lin(col);l.depthTest=false;const o=add(p,l);if(o)o.renderOrder=4}
   // sight lines through the middle of the 25 ft columns
-  const open=[],shut=[];for(let x=12.5;x<VANTAGE;x+=25){if(x<v.edge)continue;
-    for(const g of[15,35,55,65,72,76,80]){const hit=g<70?c.low[Math.floor(x/25)*7+Math.floor(g/10)]:c.hit[Math.floor(x/5)*20+g-70];(hit?shut:open).push(v.x,v.y,0,...P(x,z(g),hit?1:1.5))}}
+  const open=[],shut=[];for(let n=v.low;n<v.high;n++){const x=n*25+12.5,at=Math.floor(x/5);if(at<v.lo||at>=v.hi)continue;
+    for(const g of[15,35,55,65,72,76,80]){const hit=g<70?c.low[(n-v.low)*7+Math.floor(g/10)]:c.hit[(at-v.lo)*20+g-70];(hit?shut:open).push(v.x,v.y,0,...P(x,z(g),hit?1:1.5))}}
   add(shut,lin(PINK,.55));add(open,lin(CYAN))}
 function buildLot(){
-  const d=cur,[x,y]=d.at,M=d.sl?mass():null,to=Math.min(cut*storey(),on('env')&&d.top?1e9:M?M.cap:0),near=A.near;
+  const d=cur,[x,y]=d.at,M=d.sl?mass():null,to=Math.min(levelOf(cut),on('env')&&d.top?1e9:M?M.cap:0),near=A.near;
   const by=(px,py)=>Math.hypot(px-x,py-y)<near;
   add(L.filter(q=>q!==d&&by(...q.at)).reduce((p,q)=>lines([[0,0,q.lot]],q.at[0]-x,q.at[1]-y,()=>[-.1],false,p),[]),lin('#d8d8d8'));
   let roof=0;
@@ -199,7 +202,7 @@ function buildLot(){
       if(e.length){add(solid(e),mat(PINK,.05),'env');add(lines(e,0,0,(a,b)=>everyFloor(a,b).filter(z=>Math.abs(z/k-Math.round(z/k))<.01||z===to)),lin(PINK,.6));add(steps(e),lin(PINK,.6))}}
     for(const s of d.st)tag(s.p[0]+s.o[0]*s.w*.5,s.p[1]+s.o[1]*s.w*.5,0,`${s.n?esc(s.n)+'<br>':''}${s.m?'about ':''}${len(s.w)} wide`);
     if(on('ray')&&d.vs?.length)sight(d);
-    if(on('far')&&!real)tag(0,0,Math.min(to,M.cap),to>=M.cap?`${alt?'Same floor area':WHY(d)} at ${len(M.cap)}`:`Cut at ${len(to)}`,'key');
+    if(on('far')&&!real)tag(0,0,Math.min(to,M.cap),to>=M.cap?`${alt?'One allowed shape,':WHY(d)+' at'} ${len(M.cap)}`:`Cut at ${len(to)}`,'key');
     if(on('env')&&to>M.cap)tag(0,0,Math.min(to,d.top),to>=d.top-2*storey()?`Envelope closes at ${len(d.top)}`:`Cut at ${len(to)}`,'key')}
   else add(solid([[-1,0,d.lot]]),mat(PINK,.25));
   add(lines([[0,.5,d.lot]],0,0,()=>[.6],false),lin(INK));
@@ -240,12 +243,12 @@ function look(name){
   const ev=VIEWS[name][1],az=name==='Axo'?(cur?corner():-120):VIEWS[name][0],v=name==='Axo'&&on('ray')&&cur?.sl&&cur.vs?.[Math.min(eye,cur.vs.length-1)],a=v?Math.atan2(-v.s[1]*.8-v.d[1]*.6,-v.s[0]*.8-v.d[0]*.6):(az*Math.PI/180)-turn(),e=Math.min(ev,89.9)*Math.PI/180,ce=Math.cos(e),se=Math.sin(e),asp=stage.clientWidth/stage.clientHeight;
   const dir=V(Math.cos(a)*ce,Math.sin(a)*ce,se),t=V(0,0,0);
   if(cur&&on('ray')&&cur.vs?.length&&cur.sl){ // the lot and both viewpoints of the street in question
-    const i=Math.min(eye,cur.vs.length-1)&~1,hi=Math.max(mass().cap,on('ex')?roofOf(cur):0,on('env')?cur.top||0:0),pts=cur.lot.flatMap(p=>p[0]).flatMap(p=>[[...p,0],[...p,hi]]).concat([0,1].map(k=>[cur.vs[i+k].x,cur.vs[i+k].y,0]));
+    const w=cur.vs[Math.min(eye,cur.vs.length-1)],hi=Math.max(mass().cap,on('ex')?roofOf(cur):0,on('env')?cur.top||0:0),pts=cur.lot.flatMap(p=>p[0]).flatMap(p=>[[...p,0],[...p,hi]]).concat(cur.vs.filter(q=>q.front===w.front).map(q=>[q.x,q.y,0]));
     fit(pts,a,se,ce,asp,t,1.16,1.14);if(ev===0)t.z=Math.max(t.z,half*.8)}
   else if(cur){const k=A.unit==='m'?FT:1,top=Math.max(cur.sl?mass().cap:0,on('ex')?roofOf(cur):0,on('env')?cur.top||0:0,60*k),rad=Math.sqrt(cur.area||4000*k*k)*.95;
     half=Math.max((top*ce+2*(rad+70*k)*se)/2*1.3,(rad+110*k)*1.05/asp);t.z=ev===0?top/2:top*ce*ce/2;t.z+=ce*half*.08}
   else{ // fit every lot on screen
-    fit(L.flatMap(d=>[[...d.at,0],[...d.at,Math.min(d.tall||0,900)]]),a,se,ce,asp,t,1.12,1.16);
+    fit(L.flatMap(d=>[[...d.at,0],[...d.at,Math.min(highest(d),900)]]),a,se,ce,asp,t,1.12,1.16);
     if(se>.1)t.addScaledVector(dir,-t.z/se)}
   placeSun(a-70*Math.PI/180,cur?A.near*2:5600*(A.unit==='m'?FT:1));O.target.copy(t);ortho.zoom=1;ortho.position.copy(t).addScaledVector(dir,cur?3000:12000);
   persp.position.copy(t).addScaledVector(dir,half/Math.tan(16*Math.PI/180)*1.08);O.update();draw()}
@@ -262,9 +265,9 @@ $('views').addEventListener('click',e=>{const v=e.target.dataset.v;if(v){project
 
 /* ---------- panel ---------- */
 const plate=(d,z)=>{const s=mass().sl.find(s=>z>s[0]+.001&&z<=s[1]+.001);return s?s[2]:0};
-function sayCut(){const d=cur,z=Math.min(cut*storey(),on('env')?1e9:mass().cap),a=plate(d,z);$('cut').setAttribute('aria-valuetext',`Floor ${cut}, ${len(z)}`);
+function sayCut(){const d=cur,z=Math.min(levelOf(cut),on('env')?1e9:mass().cap),a=plate(d,z);$('cut').setAttribute('aria-valuetext',`Floor ${cut}, ${len(z)}`);
   $('cutsay').innerHTML=`Floor ${cut}, up to ${len(z)}. ${alt?'This shape has':'The rules allow'} a plate of <b>${area(a)}</b> here, ${a/d.area<.01?'under 1':Math.round(a/d.area*100)}% of the lot.`}
-function range(reset){const max=Math.max(1,on('env')&&cur.top?Math.floor(cur.sl[cur.sl.length-1][1]/storey()+.001):Math.ceil(mass().cap/storey()-.01));const atTop=cut>=+$('cut').max;$('cut').max=max;if(reset||atTop||cut>max)cut=max;$('cut').value=cut;sayCut()}
+function range(reset){const max=Math.max(1,on('env')&&cur.top?Math.floor((cur.sl[cur.sl.length-1][1]-more())/storey()+.001):Math.ceil((mass().cap-more())/storey()-.04));const atTop=cut>=+$('cut').max;$('cut').max=max;if(reset||atTop||cut>max)cut=max;$('cut').value=cut;sayCut()}
 const bars=(l,full)=>{l=l.filter(x=>x[1]);const m=full||Math.max(...l.map(x=>x[1]));return l.map(([t,v,s,c])=>`<div class="bar"><div><span>${t}</span><b>${s}</b></div><i class="${c}" style="width:${v/m*100}%"></i></div>`).join('')};
 const put=(s,a)=>esc(s).replace(/\{(\d)(?::(ft|sq))?\}/g,(m,i,u)=>u==='ft'?len(a[i]):u==='sq'?area(a[i]):esc(a[i]));
 const say=([k,...a])=>put(A.text[k],a);
@@ -279,17 +282,17 @@ const zoning=d=>(d.zone||[]).map(esc).join(' / ');
 function panel(){
   const d=cur;document.documentElement.style.setProperty('--rule',d?PINK:INK);
   $('one').hidden=$('back').hidden=$('k-nb').hidden=$('k-env').hidden=!d;$('all').hidden=!!d;$('k-all').hidden=!!d||mode==='today';$('mode').hidden=!!d;$('k-ex').hidden=!d&&mode==='today';
-  $('k-ray').hidden=!d?.vs?.length;$('cutbox').hidden=$('k-far').hidden=!d||!d.sl;if(d&&!d.top)$('k-env').hidden=true;
+  $('k-ray').hidden=!d?.vs?.length;$('k-plain').hidden=!(d?d.best:A.shaped&&mode==='allow');$('cutbox').hidden=$('k-far').hidden=!d||!d.sl;if(d&&!d.top)$('k-env').hidden=true;
   $('exsign').style.borderColor=d?'':ORANGE;
   $('l-ex').checked=d?keep.lot:keep.map;
   if(d){
     const over=d.built-d.allow,roof=roofOf(d);
     let h=`<h2 class="lot">${esc(d.name)}</h2><p class="state">${key(d.s,tone(d))}${WORD[d.s]}</p>`;
     if(d.why)h+=list(d.why.map(say));
-    if(d.s<2)h+=`<div class="big"><div><b>${len(d.cap)}</b>${d.slim?'height where the floors get too small':`height when the ${d.full?'envelope':'floor area'} runs out`}</div><div><b>${area(d.allow)}</b>allowed floor area, FAR ${(d.allow/d.area).toFixed(1)}</div></div>
+    if(d.s<2)h+=`<div class="big"><div><b>${len(alt?alt.cap:d.cap)}</b>${alt?'height of the slender shape, one of many the rules allow':d.slim?'height where the floors get too small':`height when the ${d.full?'envelope':'floor area'} runs out`}</div><div><b>${area(d.allow)}</b>allowed floor area, FAR ${(d.allow/d.area).toFixed(1)}</div></div>
 ${d.vs?.length?'<div id="daybox"></div>':''}
 <h2>floor area</h2>${bars([['Allowed by the coded rules',d.allow,area(d.allow),'allow'],[`Built today${d.year?` (${d.year})`:''}`,d.built,area(d.built||0),'today']])}<p class="quiet">${d.built?(over>0?`Today’s building has ${area(over)} more than the coded rules allow.`:`${area(-over)} of the allowance is unused.`)+' '+esc(A.builtnote||'The city records gross area, and zoning counts less than gross.'):A.builtnote?'There is no data on the floor area here today.':'The city records no floor area here today.'}</p>
-<h2>height</h2>${bars([[WHY(d),d.cap,len(d.cap),'allow'],['Roof today',roof,len(roof),'today'],['Legal envelope closes',d.top,len(d.top||0),'legal']])}${law(d)}`;
+<h2>height</h2>${bars([['Slender shape',d.best?.cap,len(d.best?.cap||0),'found'],[d.best?'Plain fill':WHY(d),d.cap,len(d.cap),'allow'],['Roof today',roof,len(roof),'today'],['Legal envelope closes',d.top,len(d.top||0),'legal']])}${law(d)}`;
     else if(d.built)h+=`<p>${area(d.built)} stand here today${d.year?`, from ${d.year}`:''}${roof?`, with the roof at ${len(roof)}`:''}.</p>`;
     h+=`<p class="quiet">${zoning(d)?zoning(d)+', ':''}${d.area?`lot of ${area(d.area)}, `:''}${esc(A.idname)} ${esc(d.id)}.</p>`;
     $('one').innerHTML=h;if(d.vs?.length)sayDay();if(d.sl)range(false)
@@ -297,10 +300,11 @@ ${d.vs?.length?'<div id="daybox"></div>':''}
     const sum=L.filter(d=>d.s<2&&shown(d)),al=sum.reduce((a,d)=>a+d.allow,0),bu=sum.reduce((a,d)=>a+(d.built||0),0);
     $('all').innerHTML=(sum.length?`<h2>${num(sum.length)} lots together</h2>`+bars([['Allowed',al,big(al),'allow'],['Built today',bu,big(bu),'today']])+`<p class="quiet">Together ${num(sum.filter(d=>(d.built||0)>d.allow).length)} of these lots already hold more than the coded rules allow. Older rules, merged lots and bonuses can explain that.</p>`:'')
       +(A.picks?.length?`<h2>start with</h2><div class="picks">${A.picks.map(i=>L.find(d=>d.id===i)).filter(Boolean).map(d=>`<button type="button" data-i="${d.id}">${esc(d.name)}</button>`).join('')}</div>`:'')}
-  const ft=metric&&conv(storey(),1)%1>.04?conv(storey(),1).toFixed(1)+' m':len(storey());
-  $('care').innerHTML=`<h2>read with care</h2>${list([...(d?(d.info||[]).map(say):[]),
-    ...(d||mode==='today'?[]:['These are not buildings. They are the volume the coded rules allow on each lot by itself.','The map joins small steps so that it stays light. Open a lot for the exact shape.']),
-    `Every floor is taken as ${ft} high, filled to the envelope from the ground up. The last floor is drawn whole, even when the allowance covers only part of it.`,'No bonuses, air rights, landmark limits or lot mergers are included.',A.models?'The ground is drawn flat. Today’s buildings are the city’s official 3D model, surveyed in 2014. Newer buildings, and a few it lacks, are drawn as plain blocks up to the main roof.':'The ground is drawn flat, and today’s buildings are plain extrusions to the main roof height.'])}<p class="quiet">${esc(A.source)}</p>`;
+  const tall=v=>metric&&conv(v,1)%1>.04?conv(v,1).toFixed(1)+' m':len(v),ft=tall(storey());
+  $('care').innerHTML=`<h2>read with care</h2>${list([...(A.care?[A.care]:[]),...(d?(d.info||[]).map(say):[]),
+    ...(d||mode==='today'?[]:[A.shaped&&!on('plain')?'These are not buildings. Each one is a shape the coded rules allow on that lot by itself, with all its floor area.':'These are not buildings. They are the volume the coded rules allow on each lot by itself.','The map joins small steps so that it stays light. Open a lot for the exact shape.']),
+    ...((d?alt:A.shaped&&mode==="allow"&&!on("plain"))?['The law does not choose a shape. A search picked this one for its daylight score, and it leans to slender buildings: that choice is ours.',`The search keeps at least five floors at full width. Above them it goes no narrower than ${len(SLIM.side)}, no smaller than ${area(SLIM.plate)} a floor and no taller than ${SLIM.ratio} times its width, unless the lot or the law leaves less. Those limits are ours too.`]:[]),
+    `${A.ground?`The ground floor is taken as ${tall(A.ground)} high and every floor above as ${ft}`:`Every floor is taken as ${ft} high`}${(d?alt:A.shaped&&mode==='allow'&&!on('plain'))?'':', filled to the envelope from the ground up. The last floor is drawn whole, even when the allowance covers only part of it'}.`,'No bonuses, air rights, landmark limits or lot mergers are included.',A.models?'The ground is drawn flat. Today’s buildings are the city’s official 3D model, surveyed in 2014. Newer buildings, and a few it lacks, are drawn as plain blocks up to the main roof.':'The ground is drawn flat, and today’s buildings are plain extrusions to the main roof height.'])}<p class="quiet">${esc(A.source)}</p>`;
 }
 const keep={lot:true,map:false};
 
@@ -322,49 +326,50 @@ function edgesOf(d,f){
   else{const l=[];for(const s of massOf(d,f)){const a=areaOf(s[3]),k=l[l.length-1];if(k&&k[3]-a<k[3]*.012)k[1]=s[1];else l.push([s[0],s[1],s[3],a])}lines(l,0,0,(a,b)=>[a,b],true,p)}
   const o=[];for(let i=0;i<p.length;i+=6)o.push([[p[i],p[i+1],p[i+2]],[p[i+3],p[i+4],p[i+5]]]);return o}
 const LOOK=v=>{const a=(Math.atan2(v.d[1],v.d[0])*180/Math.PI+A.turn+720)%360;return['east','north','west','south'][Math.round(a/90)%4]};
+const facing=v=>v.both?`facing the lot, ${LOOK({d:v.s})}`:`looking ${LOOK(v)}`;
 const PAT='<pattern id="hz" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)"><rect width="6" height="6" fill="#f0f0f0"/><path d="M0 0V6" stroke="#0a0a0a" stroke-width="1.1"/></pattern>';
 // The chart as drawn in the thesis: feet along the street across, the tangent of the elevation up, cut at 84 degrees.
 function drawChart(d,i,f,full){
-  const v=d.vs[i],c=scoreOf(d,f).views[i],W=400,H=440,x0=44,x1=385,y0=390,y1=full?58:12,X=x=>x0+x/VANTAGE*(x1-x0),Y=z=>y0-z/up(v.half,TOP)*(y0-y1),n=q=>Math.round(q*10)/10,G=g=>Y(up(v.half,g));
+  const v=d.vs[i],c=scoreOf(d,f).views[i],W=400,H=440,x0=44,x1=385,y0=390,y1=full?58:12,L0=v.both?v.lo*5:0,L1=v.hi*5,X=x=>x0+(x-L0)/(L1-L0)*(x1-x0),Y=z=>y0-z/up(v.half,TOP)*(y0-y1),n=q=>Math.round(q*10)/10,G=g=>Y(up(v.half,g));
   let g='';for(const a of[0,10,20,30,40,50,60,70,72,74,76,78,80,82,84])g+=`<path d="M${x0} ${n(G(a))}H${x1}" stroke="${a===70?'#8a93b0':'#d8d8d8'}" stroke-width="${a===70?1.4:.7}"/>`+(a===10?'':`<text x="${x0-6}" y="${n(G(a)+3.5)}" text-anchor="end">${a}°</text>`);
-  const step=metric?10/FT:25;for(let a=0;a<=VANTAGE+.1;a+=step)g+=`<path d="M${n(X(a))} ${y1}V${y0}" stroke="#d8d8d8" stroke-width=".7"/>`+(Math.round(a/step)%2&&!metric?'':`<text x="${n(X(a))}" y="${y0+15}" text-anchor="middle">${Math.round(a/step)*(metric?10:25)}</text>`);
-  let cells='',rim='';const on=(x,j)=>x>=c.i0&&x<50&&j>=0&&j<TOP-70&&c.hit[x*20+j];
-  for(let x=c.i0;x<50;x++)for(let j=0;j<TOP-70;j++)if(on(x,j)){const a=n(X(x*5)),b=n(X(x*5+5)),p=n(G(70+j)),q=n(G(71+j));cells+=`M${a} ${p}H${b}V${q}H${a}Z`;
+  const unit=metric?10:25,step=metric?10/FT:25,wide=L1-L0>260?2:1;for(let k=Math.ceil(L0/step-.01);k*step<=L1+.1;k++)g+=`<path d="M${n(X(k*step))} ${y1}V${y0}" stroke="#d8d8d8" stroke-width=".7"/>`+(k%(metric?2*wide:wide)?'':`<text x="${n(X(k*step))}" y="${y0+15}" text-anchor="middle">${Math.abs(k)*unit}</text>`);
+  let cells='',rim='';const on=(x,j)=>x>=v.lo&&x<v.hi&&j>=0&&j<TOP-70&&c.hit[(x-v.lo)*20+j];
+  for(let x=v.lo;x<v.hi;x++)for(let j=0;j<TOP-70;j++)if(on(x,j)){const a=n(X(x*5)),b=n(X(x*5+5)),p=n(G(70+j)),q=n(G(71+j));cells+=`M${a} ${p}H${b}V${q}H${a}Z`;
     if(!on(x-1,j))rim+=`M${a} ${p}V${q}`;if(!on(x+1,j))rim+=`M${b} ${p}V${q}`;if(!on(x,j+1)&&j<TOP-71)rim+=`M${a} ${q}H${b}`}
   const sil=trace(v,edgesOf(d,f)).map(s=>`M${n(X(s[0]))} ${n(Y(s[1]))}L${n(X(s[2]))} ${n(Y(s[3]))}`).join('');
-  let cur='';for(let k=0;k<=TOP-72;k++)cur+=`${k?'L':'M'}${n(X(v.curve[k]))} ${n(G(72+k))}`;
-  const say=`Daylight evaluation chart, view ${i+1}, ${v.n||'street'}, looking ${LOOK(v)}`;
-  return `<svg class="chart" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(say)}" font-size="10.5" fill="#0a0a0a"><defs>${PAT}<clipPath id="cz"><rect x="${x0}" y="${y1}" width="${x1-x0}" height="${y0-y1}"/></clipPath></defs>${full?`<rect width="${W}" height="${H}" fill="#fff"/><text x="${x0}" y="22" font-size="14" font-weight="500">${esc(d.name)}, ${FORM[f].toLowerCase()}</text><text x="${x0}" y="40">View ${i+1}: ${esc(v.n)}, looking ${LOOK(v)}${c.score===null?'':`. Score ${pct(c.score)}`}</text>`:''}${g}
-<g clip-path="url(#cz)"><path d="${cells}" fill="url(#hz)"/><path d="${rim}" stroke="#8a8a8a" stroke-width=".8" fill="none"/><path d="${sil}" stroke="#0a0a0a" stroke-width=".8" fill="none" stroke-linecap="round"/><path d="${cur}" stroke="#fff" stroke-width="5" fill="none"/><path d="${cur}" stroke="${PINK}" stroke-width="2.4" fill="none"/>${v.edge>0?`<path d="M${n(X(v.edge))} ${y0}V${y1}" stroke="#0a0a0a" stroke-width="1.2" stroke-dasharray="5 3.5"/>`:''}</g><rect x="${x0}" y="${y1}" width="${x1-x0}" height="${y0-y1}" fill="none" stroke="#0a0a0a"/>
-<text x="${(x0+x1)/2}" y="${y0+34}" text-anchor="middle" font-size="11.5">Distance along the street centreline (${metric?'m':'ft'})</text><text transform="translate(11 ${(y0+y1)/2}) rotate(-90)" text-anchor="middle" font-size="11.5">Elevation above the street plane</text></svg>`}
-const FORM={allow:'Allowed volume',today:'Standing today',best:'Best shape found'};
+  let cur='';if(v.curve)for(let k=0;k<=TOP-72;k++)cur+=`${k?'L':'M'}${n(X(v.curve[k]))} ${n(G(72+k))}`;
+  const say=`Daylight evaluation chart, view ${i+1}, ${v.n||'street'}, ${facing(v)}`;
+  return `<svg class="chart" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(say)}" font-size="10.5" fill="#0a0a0a"><defs>${PAT}<clipPath id="cz"><rect x="${x0}" y="${y1}" width="${x1-x0}" height="${y0-y1}"/></clipPath></defs>${full?`<rect width="${W}" height="${H}" fill="#fff"/><text x="${x0}" y="22" font-size="14" font-weight="500">${esc(d.name)}, ${FORM[f].toLowerCase()}</text><text x="${x0}" y="40">View ${i+1}: ${esc(v.n)}, ${facing(v)}${c.score===null?'':`. Score ${pct(c.score)}`}</text>`:''}${g}
+<g clip-path="url(#cz)"><path d="${cells}" fill="url(#hz)"/><path d="${rim}" stroke="#8a8a8a" stroke-width=".8" fill="none"/><path d="${sil}" stroke="#0a0a0a" stroke-width=".8" fill="none" stroke-linecap="round"/><path d="${cur}" stroke="#fff" stroke-width="5" fill="none"/><path d="${cur}" stroke="${PINK}" stroke-width="2.4" fill="none"/>${(v.side===2?[v.edge,v.end]:v.edge>0||v.both?[v.edge]:[]).map(e=>`<path d="M${n(X(e))} ${y0}V${y1}" stroke="#0a0a0a" stroke-width="1.2" stroke-dasharray="5 3.5"/>`).join('')}${v.both?`<path d="M${n(X(0))} ${y0}V${y1}" stroke="#8a93b0" stroke-width="1"/>`:''}</g><rect x="${x0}" y="${y1}" width="${x1-x0}" height="${y0-y1}" fill="none" stroke="#0a0a0a"/>
+<text x="${(x0+x1)/2}" y="${y0+34}" text-anchor="middle" font-size="11.5">Distance from the viewpoint along the street (${metric?'m':'ft'})</text><text transform="translate(11 ${(y0+y1)/2}) rotate(-90)" text-anchor="middle" font-size="11.5">Elevation above the street plane</text></svg>`}
+const FORM={best:'Slender shape',allow:'Plain fill',today:'Standing today'};
 const KEYS=`<div class="keys"><span><svg viewBox="0 0 26 12"><defs>${PAT.replace('"hz"','"hk"')}</defs><rect width="26" height="12" fill="url(#hk)" stroke="#8a8a8a"/></svg>Blocked subsquares, 81-274(a)(3)</span><span><svg viewBox="0 0 26 12"><path d="M0 6H26" stroke="#0a0a0a"/></svg>Building silhouette</span><span><svg viewBox="0 0 26 12"><path d="M0 6H26" stroke="${PINK}" stroke-width="2.4"/></svg>Daylight profile curve, 81-274(a)(4)</span><span><svg viewBox="0 0 26 12"><path d="M0 6H26" stroke="#8a93b0" stroke-width="1.6"/></svg>70° threshold</span><span><svg viewBox="0 0 26 12"><path d="M0 6H26" stroke="#0a0a0a" stroke-width="1.4" stroke-dasharray="5 3.5"/></svg>Daylight boundary, 81-273(f)</span></div>`;
 function sayDay(){
-  const d=cur,f=what(d),i=eye=Math.min(eye,d.vs.length-1),v=d.vs[i],E=scoreOf(d,f),c=E.views[i],p=c.parts,own=ownOf(d).length>0,sc=k=>scoreOf(d,k).score,best=d.best&&sc('best'),room=!d.full&&!d.slim&&E.score!==null;
-  const forms=['allow',...(own?['today']:[]),...(d.best?['best']:[])],tab=(k,v,on,t)=>`<button type="button" data-${k}="${v}" aria-pressed="${on}">${t}</button>`,sign=x=>x<0?'\u2212'+Math.abs(x).toFixed(2):x.toFixed(2);
-  const twice=d.vs.filter(w=>!w.side).map(w=>w.n),street=w=>esc(w.n||'Street')+(twice.filter(n=>n===w.n).length>1?`, front ${d.vs.filter(q=>!q.side&&q.n===w.n).indexOf(d.vs[w.front*2])+1}`:'');
-  $('daybox').innerHTML=`<h2>daylight score</h2>${bars([['Allowed volume',sc('allow'),pct(sc('allow')),'allow'],['Standing today',own?sc('today'):0,own?pct(sc('today')):'','today'],['Best shape found',best,pct(best),'found']],Math.max(100,sc('allow')||0,own&&sc('today')||0))}
+  const d=cur,f=what(d),i=eye=Math.min(eye,d.vs.length-1),v=d.vs[i],E=scoreOf(d,f),c=E.views[i],p=c.parts,own=ownOf(d).length>0,sc=k=>scoreOf(d,k).score,best=d.best&&sc('best')||0,room=!d.full&&!d.slim,fronts=[...new Set(d.vs.map(w=>w.front))],first=k=>d.vs.find(w=>w.front===k);
+  const forms=[...(d.best?['best']:[]),'allow',...(own?['today']:[])],tab=(k,v,on,t)=>`<button type="button" data-${k}="${v}" aria-pressed="${on}">${t}</button>`,sign=x=>x<0?'\u2212'+Math.abs(x).toFixed(2):x.toFixed(2);
+  const twice=d.vs.filter(w=>!w.side).map(w=>w.n),street=w=>esc(w.n||'Street')+(twice.filter(n=>n===w.n).length>1?`, front ${d.vs.filter(q=>!q.side&&q.n===w.n).indexOf(first(w.front))+1}`:'');
+  $('daybox').innerHTML=`<h2>daylight score</h2>${bars([['Slender shape',best,pct(best),'found'],['Plain fill',sc('allow'),pct(sc('allow')),'allow'],['Standing today',own?sc('today'):0,own?pct(sc('today')):'','today']],Math.max(100,sc('allow')||0,own&&sc('today')||0))}
 <p>${d.mid?`The daylight route of the Special Midtown District asks for ${PASS}% overall and ${EACH}% on every street.`:`The daylight route, with its ${PASS}% pass mark, is only open inside the Special Midtown District. This lot is outside it, so the score is a comparison and not a test.`}</p>
 <h2>daylight evaluation chart</h2><div class="tabs" role="group" aria-label="Shape on the chart">${forms.map(k=>tab('f',k,k===f,FORM[k])).join('')}</div>
-${d.vs.filter(w=>!w.side).map(w=>`<div class="tabs" role="group" aria-label="${street(w)}"><span style="align-self:center;padding:0 8px;color:var(--muted);font-size:.9rem">${street(w)}</span>${[0,1].map(k=>tab('e',w.front*2+k,w.front*2+k===i,`view ${w.front*2+k+1}, ${LOOK(d.vs[w.front*2+k])}`)).join('')}</div>`).join('')}
+${fronts.map(k=>`<div class="tabs" role="group" aria-label="${street(first(k))}"><span style="align-self:center;padding:0 8px;color:var(--muted);font-size:.9rem">${street(first(k))}</span>${d.vs.map((w,q)=>w.front===k?tab('e',q,q===i,`view ${q+1}, ${LOOK(w.both?{d:w.s}:w)}`):'').join('')}</div>`).join('')}
 ${drawChart(d,i,f)}${KEYS}
-<p>View ${i+1} stands on the centreline of ${street(v)}, ${len(VANTAGE)} from the far edge of the lot, and looks ${LOOK(v)}.${v.wide?` This front is longer than ${len(VANTAGE)}. Article 81-275 has its own rules for that, and they are not coded, so there is no score.`:''}</p>
-${v.wide?'':`<table class="sum"><tr><td>Daylight squares available</td><td>${sign(p.available)}</td></tr><tr><td>Blocked above 70°</td><td>${sign(p.blocked)}</td></tr><tr><td>Past the profile curve</td><td>${sign(p.profile)}</td></tr><tr><td>Open below 70°</td><td>+${sign(p.credit)}</td></tr><tr><td>Score of this view</td><td>${pct(c.score)}</td></tr></table>`}
-<p>${d.vs.filter(w=>!w.side).map(w=>`${street(w)}: ${E.streets[w.front]===null?'not scored':pct(E.streets[w.front])}`).join('. ')}.${E.score===null?'':` Overall ${pct(E.score)}${d.mid&&E.whole?E.passes?', a pass':', not a pass':''}.`}</p>
-<div class="acts"><button type="button" id="save">Save this chart</button>${room?`<button type="button" id="hunt">${best?'Search again':'Search for a better score'}</button>`:''}</div><p id="gen" class="quiet" role="status"></p>
-${best?`<p>${best>sc('allow')+.05?`The same floor area can score ${pct(best)} instead of ${pct(sc('allow'))}. The price is height: ${len(d.best.cap)} instead of ${len(d.cap)}.`:'The search found nothing better than the plain stack.'}</p>`:room?'<p>A genetic search can move the same floor area into a slimmer, taller shape inside the legal envelope.</p>':''}
+<p>View ${i+1} stands on the centreline of ${street(v)}, ${v.side===2?'half-way between the other two viewpoints, and covers the middle of the front':`${len(VANTAGE)} from the far edge of the lot, and ${v.both?'takes in the whole front':`looks ${LOOK(v)}`}`}.${v.f>VANTAGE?` This front is longer than ${len(VANTAGE)}, so article 81-275 applies: ${v.f>2*VANTAGE?'three viewpoints':'each chart opens both ways'}.`:''}</p>
+<table class="sum"><tr><td>Daylight squares available</td><td>${sign(p.available)}</td></tr><tr><td>Blocked above 70°</td><td>${sign(p.blocked)}</td></tr><tr><td>Past the profile curve</td><td>${sign(p.profile)}</td></tr><tr><td>Open below 70°</td><td>+${sign(p.credit)}</td></tr><tr><td>Score of this view</td><td>${pct(c.score)}</td></tr></table>
+<p>${fronts.map(k=>`${street(first(k))}: ${pct(E.fronts[k])}`).join('. ')}. Overall ${pct(E.score)}${d.mid?E.passes?', a pass':', not a pass':''}.</p>
+<div class="acts"><button type="button" id="save">Save this chart</button>${room?`<button type="button" id="hunt">${best?'Search again':'Search for a slender shape'}</button>`:''}</div><p id="gen" class="quiet" role="status"></p>
+${best?`<p>${d.best.cap>d.cap*1.01||best>sc('allow')+.05?`The slender shape holds the same floor area as the plain fill and scores ${pct(best)} instead of ${pct(sc('allow'))}. It is ${len(d.best.cap)} high instead of ${len(d.cap)}.`:'The rules leave no room here for a shape that does better than the plain fill.'}</p>`:''}
 <p class="quiet">Scored after 81-27, one lot at a time, with the method and tables of the thesis Scoring the Sky. Surface reflectivity (81-276) is left out, and so is the rule that gives no credit below 70° on streets with required street walls (81-43).</p>`;
-  for(const b of $('daybox').querySelectorAll('.tabs button'))b.onclick=()=>{const k=b.dataset.f?'f':'e',val=b.dataset[k];if(k==='f'){form=val;const next=val==='best'?d.best:null;if(val!=='today'&&next!==alt){alt=next;range(true)}}else eye=+val;
+  for(const b of $('daybox').querySelectorAll('.tabs button'))b.onclick=()=>{const k=b.dataset.f?'f':'e',val=b.dataset[k];if(k==='f'){form=val;const next=val==='best'?d.best:null;if(val!=='today'&&next!==alt){alt=next;$('l-plain').checked=!next;range(true);panel()}}else eye=+val;
     sayDay();build();if(k==="e")look(view);$('daybox').querySelector(`[data-${k}="${val}"]`).focus({preventScroll:true})};
   $('save').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([drawChart(d,i,f,true).replace('class="chart" ','font-family="Sohne, Helvetica, Arial, sans-serif" ')],{type:'image/svg+xml'}));a.download=`${d.name}-${f}-view-${i+1}.svg`.toLowerCase().replace(/[^a-z0-9.]+/g,'-');a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)};
   if(room)$('hunt').onclick=seek}
+// The slender shape is kept as its genes, and built here from the legal plates.
+const shaper=d=>{const b=stack(d),f=d.floor||A.floor;return maker({legal:d.sl,lot:d.lot,streets:d.st,floor:f,target:floorArea(b,f),lotArea:d.area,cap:d.cap})};
+const pose=()=>{alt=!on('plain')&&cur?.best||null;form=alt?'best':'allow'};
 function seek(){
-  const d=cur,me=++hunt,f=storey(),b=stack(d),legal=d.sl.map(s=>[s[0],s[1],s[2],s[3]]);
-  // a street under its own pass mark costs extra, so the search does not trade one street for another
-  const measure=m=>{const e=evaluate(m,d.vs);return(e.score-.5*Math.max(0,EACH-Math.min(...e.streets.filter(s=>s!==null))))/100};
-  const make=maker({legal,lot:d.lot,streets:d.st,floor:f,target:floorArea(b,f),lotArea:d.area,cap:d.cap}),it=search(make,measure);
+  const d=cur,me=++hunt,it=search(shaper(d),m=>rank(evaluate(m,d.vs)));$('l-plain').checked=false;
   $('hunt').textContent='Stop';$('hunt').onclick=()=>{hunt++;finish()};
-  const finish=()=>{if(cur!==d)return;if(d.best)form='best';range(true);sayDay();build();look(view);$('hunt').focus({preventScroll:true})};
+  const finish=()=>{if(cur!==d)return;if(d.best)form='best';range(true);panel();build();look(view);$('hunt').focus({preventScroll:true})};
   const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
   const step=()=>{if(me!==hunt||cur!==d)return;const n=it.next();if(n.done){finish();return}
     const {gen,of,best}=n.value;
@@ -395,7 +400,7 @@ async function go(id,push){
     try{const j=(await file(A.id,'d'+d.f))[d.id];d.sl=j.sl.map(s=>[s[0],s[1],s[2],polys(s[3])]);d.st=j.st;d.vs=vantages(j.ey||[]);d.law=j.law||d.law}
     catch(e){if(me===asked)$('note').textContent='Couldn\u2019t load this lot. Check your connection and try again.';return}
     if(me!==asked)return}
-  $('note').hidden=true;cur=d;alt=null;hunt++;eye=0;form='allow';choose(null);$('q').value='';$('found').innerHTML='';
+  $('note').hidden=true;cur=d;hunt++;eye=0;if(d?.g&&!d.best){const m=shaper(d)(d.g);if(m)d.best={sl:m.mass,cap:m.cap}}pose();choose(null);$('q').value='';$('found').innerHTML='';
   O.touches.ONE=cur?THREE.TOUCH.ROTATE:THREE.TOUCH.PAN;O.touches.TWO=cur?THREE.TOUCH.DOLLY_PAN:THREE.TOUCH.DOLLY_ROTATE;O.screenSpacePanning=!!cur;
   el.setAttribute('aria-label',cur?`3D model of ${cur.name}. Drag or use the arrow keys to turn it, plus and minus to zoom.`:`3D map of ${num(L.length)} lots in ${A.name}. Use the search box to open one with the keyboard.`);
   $('hint').hidden=!!cur;
@@ -405,7 +410,7 @@ async function open(id,lot){
   A=AREAS.find(a=>a.id===id)||AREAS[0];B=null;cur=null;metric=A.unit==='m';$('l-m').checked=false;$('unit').textContent=A.unit==='m'?'Feet instead of metres':'Metres instead of feet';
   $('area').value=A.id;$('q').placeholder=$('q').ariaLabel=A.find||'Find an address';$('hunting').hidden=!A.models;$('name').textContent=A.name.toLowerCase()+' envelopes';
   L=await file(A.id,'lots');
-  if(!L.ready){for(const d of L){d.lot=polys(d.lot);d.v=d.v?.map(s=>[s[0],s[1],polys(s[2])]);d.tall=d.v?.length?d.v[d.v.length-1][1]:0;d.full=d.info?.some(i=>i[0]==='envelope');d.slim=d.info?.some(i=>i[0]==='slim');d.key=' '+plain(d.name)+' '+d.id}L.ready=true}
+  if(!L.ready){for(const d of L){d.lot=polys(d.lot);d.v=d.v?.map(s=>[s[0],s[1],polys(s[2])]);d.b=d.b?.map(s=>[s[0],s[1],polys(s[2])]);d.full=d.info?.some(i=>i[0]==='envelope');d.slim=d.info?.some(i=>i[0]==='slim');d.key=' '+plain(d.name)+' '+d.id}L.ready=true}
   A.counts.forEach((n,i)=>{$('n'+i).textContent=num(n);$('g'+i).className='sign '+SIGN[i];$('g'+i).style.setProperty('--rule',[PINK,CYAN,INK][i])});
   $('intro').textContent=`What stands today and what zoning allows on ${num(L.length)} lots in ${A.name}, ${A.city}${A.span?', '+A.span:''}.`;
   await go(lot);
@@ -419,6 +424,7 @@ const setMode=m=>{mode=m;for(const b of $('mode').children)b.setAttribute('aria-
 $('mode').addEventListener('click',e=>{const m=e.target.closest('button')?.dataset.m;if(!m||m===mode)return;setMode(m);choose(null);panel();build()});
 $('area').addEventListener('change',e=>{history.pushState(null,'','#'+e.target.value);route()});
 const refresh=()=>{metric=on('m')!==(A.unit==='m');keep[cur?'lot':'map']=on('ex');if(cur?.sl)range(false);panel();build()};
+$('l-plain').addEventListener('change',()=>{if(cur)pose();if(cur?.sl)range(true);panel();build();if(cur)look(view)});
 for(const i of['far','ex','nb','ray','m','s0','s1','s2'])$('l-'+i).addEventListener('change',refresh);
 $('l-env').addEventListener('change',()=>{refresh();look('Axo')});
 $('cut').addEventListener('input',e=>{cut=+e.target.value;sayCut();build()});
@@ -428,7 +434,7 @@ const ray=new THREE.Raycaster(),m2=new THREE.Vector2();
 const aim=e=>{const b=el.getBoundingClientRect();m2.set((e.clientX-b.left)/b.width*2-1,1-(e.clientY-b.top)/b.height*2);ray.setFromCamera(m2,cam)};
 const under=e=>{aim(e);let best=null;for(const h of hits){if(!h.m)continue;const x=ray.intersectObject(h.m)[0];if(x&&(!best||x.distance<best.x.distance))best={x,h}}
   if(!best)return null;const i=best.x.faceIndex*9;return best.h.own.find(o=>i>=o[0]&&i<o[1])[2]};
-const line=d=>d.s===2?'not calculated':`${len(d.cap)}, ${area(d.allow)} allowed`;
+const line=d=>d.s===2?'not calculated':`${mode==='today'||cur?'':len(!on('plain')&&d.hb||d.cap)+', '}${area(d.allow)} allowed`;
 function choose(d){pick=d;$('card').hidden=!d;if(d){$('card').innerHTML=`<button type="button">${key(d.s,tone(d))}<span><b>${esc(d.name)}</b><br>${line(d)}</span><svg class="arrow" aria-hidden="true" focusable="false"><use href="#arrow"/></svg></button>`;$('card').firstChild.onclick=()=>go(d.id,true)}ring3(d)}
 let down=null,busy=false;
 el.addEventListener('pointerdown',e=>{down=down?{many:true}:{x:e.clientX,y:e.clientY}});

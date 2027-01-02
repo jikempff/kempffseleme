@@ -5,7 +5,7 @@ import { vantages, evaluate, rank, trace, up, VANTAGE, PASS, EACH, TOP } from '.
 
 const $=i=>document.getElementById(i), V=(x,y,z)=>new THREE.Vector3(x,y,z);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const INK='#0a0a0a', GREY='#c4c4c4', DATA='data/', VER='?v=6', PINK='#ff00b1', CYAN='#30d6ff', ORANGE='#ff8000';
+const INK='#0a0a0a', GREY='#c4c4c4', DATA='data/', VER='?v=7', PINK='#ff00b1', CYAN='#30d6ff', ORANGE='#ff8000';
 // A is the area on screen, L its lots, B the buildings around them, cur the open lot (null on the map).
 // mode is what the map shows: the buildings standing today, or the volume zoning allows.
 let mode='today', AREAS=[], A=null, L=[], B=null, cur=null, cut=null, pick=null, metric=false, tags=[], files={};

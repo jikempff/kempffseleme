@@ -90,6 +90,8 @@
       <a href="/portfolio" data-es="portafolio">portfolio</a>
       <a href="/computation" data-es="computación">computation</a>
       <a href="/writings" data-es="textos">writings</a>
+      <a href="https://andeo.app/" id="andeo" target="_blank" rel="noopener" aria-label="andeo (opens in a new tab)">andeo</a>
+      <a href="/mite/">mite</a>
       <a href="/cota" data-es="cota">cota</a>
       <a href="/play" data-es="juegos">play</a>
       <a href="/contact" data-es="contacto">contact</a>
@@ -99,8 +101,9 @@
     if (document.documentElement.lang === 'es') {
       document.title = 'no encontrado – kempff/seleme';
       document.querySelectorAll('[data-es]').forEach(function(el) { el.textContent = el.dataset.es; });
-      document.querySelectorAll('nav a, .logo').forEach(function(a) { a.setAttribute('href', '/es' + a.getAttribute('href')); });
+      document.querySelectorAll('nav a[data-es], .logo').forEach(function(a) { a.setAttribute('href', '/es' + a.getAttribute('href')); });
       document.querySelector('.logo').setAttribute('aria-label', 'kempff/seleme, inicio');
+      document.getElementById('andeo').setAttribute('aria-label', 'andeo (se abre en una pestaña nueva)');
     }
   </script>
 </body>

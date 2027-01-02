@@ -97,6 +97,9 @@ async function run(m) {
   const deep = Math.max(m.depth / h - .5, 0), dm = Math.floor(deep), ball = [];
   for (let c = -dm; c <= dm; c++) for (let b = -dm; b <= dm; b++) for (let a = -dm; a <= dm; a++) if (a * a + b * b + c * c <= deep * deep + 1e-9) ball.push([a, b, c]);
   for (const s of seeds) { const i = s % nx, j = Math.floor(s / nx) % ny, k = Math.floor(s / nx / ny); for (const [a, b, c] of ball) { const q = cell(i + a, j + b, k + c); if (q >= 0 && grid[q]) grid[q] = 2 } }
+  // Mirrored: the cube grid sits in the middle of the part, so every cube has a twin on the other side.
+  const sides = m.optimise ? (m.mirror || []).map((v, d) => v ? d : -1).filter(d => d >= 0) : [], twin = (q, d) => { const i = q % nx, j = Math.floor(q / nx) % ny, k = Math.floor(q / nx / ny); return d === 0 ? cell(nx - 1 - i, j, k) : d === 1 ? cell(i, ny - 1 - j, k) : cell(i, j, nz - 1 - k) };
+  for (const d of sides) for (let q = 0; q < grid.length; q++) if (grid[q] === 2) { const t = twin(q, d); if (grid[t]) grid[t] = 2 }
   let solid = 0; for (const g of grid) if (g === 2) solid++;
 
   const nc = m.cases.length, pg = need(X.take(grid.length)), pf = need(X.take(fix.length));
@@ -124,6 +127,8 @@ async function run(m) {
   const results = () => m.cases.map((_, c) => { const u = F64(X.moved(c), nn * 3), move = new Float32Array(nn), p = job0; X.stress(c, nu, p); const vm = F32(p, ne).slice();
     for (let i = 0; i < nn; i++) move[i] = Math.hypot(u[i * 3], u[i * 3 + 1], u[i * 3 + 2]) / (m.E * h);
     for (let e = 0; e < ne; e++) vm[e] /= h * h; return { vm, move, work: X.work(c) / (m.E * h) } });
+  const pairs = sides.map(d => { const t = new Int32Array(ne); for (let q = 0; q < cells.length; q++) if (cells[q] >= 0) { const p = cells[twin(q, d)]; t[cells[q]] = p >= 0 ? p : cells[q] } return t });
+  const even = at => { const a = F32(at, ne); for (const t of pairs) for (let e = 0; e < ne; e++) if (t[e] > e) a[e] = a[t[e]] = (a[e] + a[t[e]]) / 2 };
   const job0 = need(X.take(ne * 4));
   const solveAll = async (tol, most) => { let n = 0; for (let c = 0; c < nc; c++) { const t = X.solve(c, tol, most); if (t < 0 || X.left() > Math.max(tol * 50, .05)) throw new Say('The part is not held firmly enough by its supports. Hold another face.'); n += t; await tick() } return n };
 
@@ -146,7 +151,7 @@ async function run(m) {
     X.assemble(p, LOOSE); if (heavy) load();
     const steps = await solveAll(1e-2, 120);
     let s = 0; for (let c = 0; c < nc; c++) { const w = X.work(c) / (m.E * h); s += base[c] / w; X.gain(c, 1 / (base[c] * m.E * h), p, LOOSE); if (heavy) X.hang(c, 1 / (base[c] * m.E * h), heavy) }
-    curve.push(s / nc); X.step(.2, rim ? 1 : 0);
+    curve.push(s / nc); even(X.gains()); X.step(.2, rim ? 1 : 0); even(X.density());
     const rho = F32(X.density(), ne).slice();
     const say = { type: 'step', it, stiffness: s / nc, rim, steps, seconds: (performance.now() - t0) / 1000 };
     if (m.live !== false) say.mesh = surface(rho, h, .5, false);
@@ -163,6 +168,8 @@ async function run(m) {
     while (pile.length) { const q = pile.pop(), i = q % nx, j = Math.floor(q / nx) % ny, k = Math.floor(q / nx / ny); if (grid[q] === 2) solids[id] = true; if (wanted.has(q)) useful[id] = true;
       if (!useful[id]) for (let a = 0; a < 8; a++) if (pushed[ids[i + CX[a] + (j + CY[a]) * sx + (k + CZ[a]) * sy]]) useful[id] = true;
       for (const p of [cell(i - 1, j, k), cell(i + 1, j, k), cell(i, j - 1, k), cell(i, j + 1, k), cell(i, j, k - 1), cell(i, j, k + 1)]) if (p >= 0) { const e = cells[p]; if (e >= 0 && on[e] && piece[e] < 0) { piece[e] = id; pile.push(p) } } } }
+  // the mirror image of a useful piece stays too, even when its own side carries no load
+  for (const t of pairs) for (let e = 0; e < ne; e++) if (on[e] && on[t[e]] && useful[piece[e]]) useful[piece[t[e]]] = true;
   const pieces = useful.filter(Boolean).length, idle = solids.filter((s, i) => s && !useful[i]).length;
   const crisp = new Float32Array(ne); let kept = 0;
   for (let e = 0; e < ne; e++) { if (on[e] && useful[piece[e]]) { crisp[e] = 1; kept++ } else if (on[e]) rho[e] = 0 }

@@ -4,7 +4,7 @@ import { RoomEnvironment } from 'jsm/environments/RoomEnvironment.js';
 
 const $ = i => document.getElementById(i), V = (x, y, z) => new THREE.Vector3(x, y, z);
 const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
-const HOLD = '#30d6ff', PUSH = '#ff00b1', FULL = '#3de059', VER = '?v=3';
+const HOLD = '#30d6ff', PUSH = '#ff00b1', FULL = '#3de059', VER = '?v=4';
 const CDN = 'https://cdn.jsdelivr.net/npm/', still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const num = (n, d = 3) => !isFinite(n) ? '–' : n === 0 ? '0' : Math.abs(n) >= 1000 ? Math.round(n).toLocaleString('en-US') : Math.abs(n) < 1e-3 ? n.toExponential(1) : String(+n.toPrecision(d));
 
@@ -93,7 +93,7 @@ const INK = new THREE.MeshBasicMaterial({ color: '#0a0a0a', depthTest: false, tr
 const SPOTS = { value: Array.from({ length: 12 }, () => new THREE.Vector4()) };
 BLOCK.onBeforeCompile = s => { s.uniforms.spots = SPOTS; s.vertexShader = 'attribute float spot; varying float vSpot; varying vec3 vAt;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvSpot = spot; vAt = position;');
   s.fragmentShader = 'uniform vec4 spots[12]; varying float vSpot; varying vec3 vAt;\n' + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\nif (vSpot > .5) { vec4 s = spots[int(vSpot - .5)]; if (distance(vAt, s.xyz) < s.w) diffuseColor.rgb = vec3(' + new THREE.Color(PUSH).toArray().map(v => v.toFixed(4)).join(', ') + '); }') };
-const line = (c, o) => new THREE.LineBasicMaterial({ color: c, transparent: true, opacity: o }), LINE = line('#0a0a0a', .7), GHOST = line('#0a0a0a', .16), CREASE = line('#0a0a0a', .3);
+const line = (c, o) => new THREE.LineBasicMaterial({ color: c, transparent: true, opacity: o }), LINE = line('#0a0a0a', .7), GHOST = line('#0a0a0a', .16), CREASE = line('#0a0a0a', .3), MIDDLE = new THREE.LineDashedMaterial({ color: '#0a0a0a', transparent: true, opacity: .5 });
 const rgb = c => new THREE.Color(c).toArray(), BARE = rgb('#dddcd8');
 // The finished shape looks like what it is made of.
 function finishOf() { const i = +$('material').value, metal = i >= 5 && i <= 8; SHAPE.metalness = metal ? .42 : 0; SHAPE.roughness = metal ? .36 : .6; return rgb(metal ? ['#d9dcdf', '#a9acb0', '#c4c6c8', '#b5b0aa'][i - 5] : i === 9 ? '#e2cfae' : '#e4e1da') }
@@ -111,7 +111,10 @@ $('cams').onclick = e => { const k = e.target.dataset.cam; if (k && P) look({ '3
 
 /* ---------- the part and its faces ---------- */
 let opened = '', P = null, marks = null, cur = 0, view = 'part', side = 'after', rate = 1e-3, result = null, busy = false, dirty = false, organic = 1, past = [], chosen = -1, over = -1, ex = 0, detail = 1;
-const shown = { part: null, edges: null, arrows: null, live: null, before: null, after: null };
+const AXES = ['left and right', 'front and back', 'top and bottom'];
+let want = [0, 0, 0], can = [0, 0, 0]; // mirrored directions asked for, and those where the part itself is symmetric
+const mirror = () => want.map((w, d) => w && can[d] ? 1 : 0);
+const shown = { planes: null, part: null, edges: null, arrows: null, live: null, before: null, after: null };
 
 function faces(tri, given) {
   const n = tri.length / 9, N = new Float32Array(n * 3), A = new Float32Array(n), size = new THREE.Box3().setFromArray(tri).getSize(V()).length(), q = 1e5 / size, ids = new Map(), vid = new Int32Array(n * 3);
@@ -137,13 +140,24 @@ function faces(tri, given) {
   return { face, list, open };
 }
 // old: the part and marks before a slider moved; faces with the same name keep theirs.
+// The part is symmetric across a middle plane when everything uneven about its surface cancels out.
+function symmetric(tri, mid) {
+  const Q = [[.108103018168070, .445948490915965, .223381589678011], [.816847572980459, .091576213509771, .109951743655322]], odd = [0, 1, 2].map(() => new Float64Array(7)), L = Math.max(...mid.map((_, d) => { let m = 0; for (let i = d; i < tri.length; i += 3) m = Math.max(m, Math.abs(tri[i] - mid[d])); return m })) || 1; let all = 0;
+  for (let t = 0; t < tri.length; t += 9) { const p = [0, 3, 6].map(k => [0, 1, 2].map(d => (tri[t + k + d] - mid[d]) / L)), u = p[1].map((v, d) => v - p[0][d]), v = p[2].map((w, d) => w - p[0][d]), A = Math.hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]) / 2; all += A;
+    for (const [a, b, w] of Q) for (let r = 0; r < 3; r++) { const x = [0, 1, 2].map(d => p[r][d] * a + (p[(r + 1) % 3][d] + p[(r + 2) % 3][d]) * b); for (let d = 0; d < 3; d++) { const s = x[d] * A * w, y = x[(d + 1) % 3], z = x[(d + 2) % 3]; [1, x[d] * x[d], y, z, y * y, z * z, y * z].forEach((k, n) => odd[d][n] += s * k) } } }
+  return odd.map(o => o.every(v => Math.abs(v) < all * 4e-4) ? 1 : 0) }
+// Thin frames in the middle of the part show where it is mirrored.
+function planes() { drop(shown.planes); shown.planes = new THREE.Group(); world.add(shown.planes); const s = P.size.toArray().map(v => v * .53), on = mirror(), mid = V(0, 0, P.size.z / 2);
+  on.forEach((v, d) => { if (!v) return; const a = (d + 1) % 3, b = (d + 2) % 3, pts = [[-1, -1], [1, -1], [1, 1], [-1, 1], [-1, -1]].map(([p, q]) => { const c = [0, 0, 0]; c[a] = p * s[a]; c[b] = q * s[b]; return V(...c).add(mid) }), l = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), MIDDLE); MIDDLE.dashSize = P.size.length() * .02; MIDDLE.gapSize = P.size.length() * .012; l.computeLineDistances(); shown.planes.add(l) });
+  $('mirror').querySelectorAll('button').forEach((b, d) => { b.disabled = !can[d]; b.setAttribute('aria-pressed', !!on[d]) });
+  $('mirrorsay').textContent = on.some(Boolean) ? 'The shape is mirrored, even where the loads are not.' : can.some(Boolean) ? 'Mirrors the shape in the directions you choose.' : 'This part is not symmetric in any direction.' }
 function setPart(tri, name, given, e, old) {
   tri = Float32Array.from(tri); const box = new THREE.Box3().setFromArray(tri), c = box.getCenter(V()), size = box.getSize(V());
   if (!(size.length() > 0) || !isFinite(size.length())) throw Error('There is no shape in this file.');
   for (let i = 0; i < tri.length; i += 3) { tri[i] -= c.x; tri[i + 1] -= c.y; tri[i + 2] -= box.min.z }
   const f = faces(tri, given); let vol = 0;
   for (let t = 0; t < tri.length; t += 9) vol += tri[t] * (tri[t + 4] * tri[t + 8] - tri[t + 5] * tri[t + 7]) - tri[t + 1] * (tri[t + 3] * tri[t + 8] - tri[t + 5] * tri[t + 6]) + tri[t + 2] * (tri[t + 3] * tri[t + 7] - tri[t + 4] * tri[t + 6]);
-  P = { tri, name, size, volume: Math.abs(vol / 6), view: e?.view || [-.8, -1.5, .6], ...f }; marks = { support: new Set(), keep: new Set(), cases: [[]] }; cur = 0; past = []; close(); over = -1; if (given) P.face.forEach((f, t) => P.list[f].name = given[t]);
+  P = { tri, name, size, volume: Math.abs(vol / 6), view: e?.view || [-.8, -1.5, .6], ...f }; can = symmetric(tri, [0, 0, size.z / 2]); marks = { support: new Set(), keep: new Set(), cases: [[]] }; cur = 0; past = []; close(); over = -1; if (given) P.face.forEach((f, t) => P.list[f].name = given[t]);
   clearResult();
   if (e && !old) { const all = n => P.list.filter(F => family(F.name) === n).map(F => F.id); e.held.forEach(n => all(n).forEach(i => marks.support.add(i)));
     marks.cases = e.cases.map(c => c.flatMap(([n, kind, force, dir = 0]) => all(n).map(face => load(face, { kind, force, dir })))); $('share').value = e.share; $('material').value = e.mat || 0; $('custom').hidden = true; $('weight').checked = false; props() }
@@ -247,7 +261,7 @@ function sync() {
     + (c.length ? c.map((l, i) => { return row('push', `${amount(l)} ${manner(l)}`, i, String(l.face)) }).join('') : `<p class="quiet">${many ? `Case ${cur + 1} has no load yet.` : 'No load yet.'} Click a face and choose Load.</p>`)
     + (marks.keep.size ? row('full', n(marks.keep.size, 'kept solid'), 'keep') : '');
   $('cases').innerHTML = (many ? `<div class="seg">${marks.cases.map((_, i) => `<button type="button" data-case="${i}" aria-pressed="${i === cur}">Case ${i + 1}</button>`).join('')}</div>` : '') + (marks.cases.length < 6 ? '<button class="link" type="button" data-case="new">Add a load case</button>' : '') + (many ? '<button class="link" type="button" data-case="del">Remove</button>' : '');
-  $('undo').disabled = !past.length; $('sharesay').textContent = $('share').value + ' %'; press($('detail'), b => +b.dataset.d === detail); paintFaces(); paintArrows(); plan();
+  $('undo').disabled = !past.length; $('sharesay').textContent = $('share').value + ' %'; press($('detail'), b => +b.dataset.d === detail); planes(); paintFaces(); paintArrows(); plan();
 }
 $('list').onclick = e => { const b = e.target.closest('button'); if (!b || busy) return; if (b.dataset.face) { tab('setup'); setView('part'); return choose(+b.dataset.face) } remember(); const k = b.dataset.clear; if (k === 'support' || k === 'keep') marks[k].clear(); else marks.cases[cur].splice(+k, 1); close(); changed(); sync() };
 $('cases').onclick = e => { const k = e.target.dataset.case; if (k === undefined || busy) return; close(); if (k === 'new') { remember(); marks.cases.push([]); cur = marks.cases.length - 1; changed(); setView('part') } else if (k === 'del') { remember(); marks.cases.splice(cur, 1); cur = Math.max(0, cur - 1); changed() } else cur = +k; sync() };
@@ -256,6 +270,7 @@ const material = () => { const i = $('material').value; return i === 'own' ? ['Y
 $('material').onchange = () => { const own = $('material').value === 'own'; if (own && !$('mE').value) [['mE', 3500], ['mnu', .36], ['my', 50], ['md', 1.24]].forEach(([k, v]) => $(k).value = v); $('custom').hidden = !own; changed(); props(); show() };
 function props() { const m = material(); $('props').hidden = $('material').value === 'own'; $('props').textContent = `${num(m[1], 4)} MPa stiff, yields at ${m[3]} MPa. Typical values.`; plan() }
 for (const i of ['mE', 'mnu', 'my', 'md', 'h', 'r', 'depth']) $(i).addEventListener('input', () => { if ('hrdepth'.includes(i)) { detail = 0; press($('detail'), () => false) } changed(); plan() });
+$('mirror').onclick = e => { const d = [...$('mirror').children].indexOf(e.target); if (d < 0 || busy) return; want[d] = want[d] ? 0 : 1; changed(); planes(); draw() };
 $('weight').onchange = () => changed();
 $('share').addEventListener('input', () => { ownShare = true; $('sharesay').textContent = $('share').value + ' %'; changed(); plan() });
 $('detail').onclick = e => { const d = +e.target.dataset.d; if (!d || busy) return; detail = d; recommend(); changed(); sync() };
@@ -280,7 +295,7 @@ function changed() { if (result && !dirty) { dirty = true; $('old').hidden = fal
 /* ---------- opening files ---------- */
 $('examples').innerHTML = EXAMPLES.map((e, i) => `<button type="button" data-e="${i}"><img src="${e.file}.webp${VER}" alt="" width="200" height="200">${e.name}</button>`).join('');
 let own = null;
-function example(i) { if (busy) cancel(); ex = i; $('bad').hidden = true; press($('examples'), b => +b.dataset.e === i); $('unitrow').hidden = true; $('filename').textContent = 'Open your own: STL, OBJ, 3MF, STEP'; const e = EXAMPLES[i]; e.now ??= Object.fromEntries(e.set.map(s => [s[0], s.length > 4 ? s[5] : s[3]])); dials(); shape(); ownShare = false; e.keep = e.share }
+function example(i) { if (busy) cancel(); ex = i; want = [1, 1, 0]; waiting = null; $('wanted').hidden = true; $('bad').hidden = true; press($('examples'), b => +b.dataset.e === i); $('unitrow').hidden = true; $('filename').textContent = 'Open your own: STL, OBJ, 3MF, STEP'; const e = EXAMPLES[i]; e.now ??= Object.fromEntries(e.set.map(s => [s[0], s.length > 4 ? s[5] : s[3]])); dials(); shape(); ownShare = false; e.keep = e.share }
 // The sliders of an example. The part follows them, and so do its holds and loads.
 function dials() { const e = EXAMPLES[ex]; $('shape').hidden = !e; if (!e) return; $('shape').innerHTML = `<h2>${e.name} <button class="link" type="button" data-reset>Reset</button></h2>` + e.set.map(([k, name, lo, hi, step, , unit]) => typeof lo === 'object' ? `<div class="row wide"><label for="d-${k}">${name}</label><select id="d-${k}" data-p="${k}">${Object.entries(lo).map(([v, t]) => `<option value="${v}"${v === e.now[k] ? ' selected' : ''}>${t}</option>`).join('')}</select></div>`
   : `<div class="dial"><label for="d-${k}">${name}</label><output for="d-${k}">${e.now[k]} ${unit}</output><input type="range" id="d-${k}" data-p="${k}" data-unit="${unit}" min="${lo}" max="${hi}" step="${step}" value="${e.now[k]}"></div>`).join('') }
@@ -313,8 +328,8 @@ async function open(file) {
     else throw Error('Open an STL, OBJ, 3MF or STEP file.');
     if (!r.tri.length) throw Error('There is no solid shape in this file.');
     if (r.tri.length > 1.35e7) throw Error('This part has more than 1.5 million triangles. Save it with fewer.');
-    own = { ...r, name: file.name.replace(/\.[^.]+$/, '') };
-    $('unit').value = '1'; ex = -1; dials(); press($('examples'), () => false); $('filename').textContent = file.name; $('unitrow').hidden = false; tab('setup'); openOwn();
+    own = { ...r, name: file.name.replace(/\.[^.]+$/, ''), file: file.name }; want = [0, 0, 0];
+    $('unit').value = '1'; ex = -1; dials(); press($('examples'), () => false); $('filename').textContent = file.name; $('unitrow').hidden = false; tab('setup'); if (waiting) $('unit').value = waiting.u; openOwn(); if (waiting) fitWaiting();
   } catch (e) { fail(e.constructor === Error && /\.$/.test(e.message) ? e.message : 'This file could not be read. Check that it is a whole STL, OBJ, 3MF or STEP file.') }
   $('wait').hidden = true;
 }
@@ -331,8 +346,8 @@ function hire() { // a new worker; it says hello once the solver is in
 function start(optimise) {
   if (problem() || busy || !W) return; close(); clearResult(); busy = true; $('bad').hidden = true; const m = material();
   const cases = marks.cases.map(c => c.filter(l => sizeOf(l) > 0).map(l => ({ face: l.face, kind: l.kind, force: force(l), size: +l.force, axis: l.kind === 'twist' ? axisOf(P.list[l.face]).toArray() : null, at: l.at, r: l.r })));
-  result = { optimise, weight: $('weight').checked, material: m, share: +$('share').value / 100, name: P.name, meshes: {} }; dirty = false; $('old').hidden = true;
-  W.postMessage({ type: 'run', tri: P.tri, face: P.face, h: +$('h').value, nu: m[2], E: m[1], supports: [...marks.support], keep: [...marks.keep], depth: +$('depth').value, weight: $('weight').checked ? m[4] * 9.81e-6 : 0, share: result.share, radius: +$('r').value, cases, optimise });
+  result = { optimise, mirror: optimise ? mirror() : [0, 0, 0], weight: $('weight').checked, material: m, share: +$('share').value / 100, name: P.name, meshes: {} }; dirty = false; $('old').hidden = true;
+  W.postMessage({ type: 'run', tri: P.tri, face: P.face, h: +$('h').value, nu: m[2], E: m[1], supports: [...marks.support], keep: [...marks.keep], depth: +$('depth').value, weight: $('weight').checked ? m[4] * 9.81e-6 : 0, share: result.share, radius: +$('r').value, cases, optimise, mirror: result.mirror });
   $('stop').hidden = !optimise; $('bar').firstChild.style.width = '3%'; $('now').textContent = 'Analysing the full part'; plan(); feet(); show();
 }
 function rest() { busy = false; plan(); feet() }
@@ -379,7 +394,7 @@ const RAMP = [[1, 1, 1], rgb(HOLD), rgb(PUSH)];
 function colour(mesh, vals, top) { const a = mesh.geometry.attributes.color.array, from = mesh.geometry.from; for (let i = 0; i < a.length / 3; i++) { const t = Math.min(1, vals[from ? from[i] : i] / top), k = t < .45 ? 0 : 1, f = k ? (t - .45) / .55 : t / .45; for (let c = 0; c < 3; c++) a[i * 3 + c] = RAMP[k][c] * (1 - f) + RAMP[k + 1][c] * f } mesh.geometry.attributes.color.needsUpdate = true; mesh.material = MAP }
 function show() {
   views(); if (!P || !shown.part) return; const field = result && !busy && (view === 'stress' || view === 'movement'), which = field ? (result.only ? 'before' : side) : 'after';
-  shown.part.visible = view === 'part'; shown.edges.material = view === 'part' ? LINE : GHOST; if (shown.arrows) shown.arrows.visible = view === 'part' || view === 'shape';
+  shown.part.visible = view === 'part'; shown.edges.material = view === 'part' ? LINE : GHOST; if (shown.arrows) shown.arrows.visible = view === 'part' || view === 'shape'; if (shown.planes) shown.planes.visible = view === 'part' || view === 'shape';
   for (const k of ['before', 'after', 'live']) if (shown[k]) shown[k].visible = k === 'live' ? view === 'shape' && !shown.after : view !== 'part' && k === which;
   if (view === 'shape') { const o = shown.after || shown.live; if (o) plainColour(o) }
   $('scale').hidden = !field; $('tip').hidden = view !== 'part' || busy || chosen >= 0 || !!result;
@@ -400,7 +415,7 @@ function report() {
   const rows = B.map((b, i) => { const a = A?.[i], line = (t, f) => `<tr><td>${t}</td><td>${f(b)}</td>${a ? `<td>${f(a)}</td>` : ''}</tr>`;
     return (B.length > 1 ? `<tr><th colspan="3">Load case ${i + 1}</th></tr>` : '') + line('Most movement', x => num(x.move) + ' mm') + line('Highest stress', x => num(x.stress) + ' MPa') + line('Safety factor', x => { const s = m[3] / x.stress; return s > 100 ? 'over 100' : num(s, 2) }) }).join('');
   $('table').innerHTML = `<tr><th>${esc(m[0])}</th><th>before</th>${A ? '<th>after</th>' : ''}</tr>${rows}`;
-  $('notes').textContent = r.only ? `${r.elements.toLocaleString('en-US')} voxels` : `${r.iterations} steps, ${r.elements.toLocaleString('en-US')} voxels, ${Math.round(r.seconds)} seconds`;
+  $('notes').textContent = r.only ? `${r.elements.toLocaleString('en-US')} voxels` : `${r.iterations} steps, ${r.elements.toLocaleString('en-US')} voxels, ${Math.round(r.seconds)} seconds${r.mirror.some(Boolean) ? `, mirrored ${AXES.filter((_, d) => r.mirror[d]).join(', ')}` : ''}`;
   $('weak').hidden = !(r.after && B.reduce((s, b, i) => s + b.work / A[i].work, 0) / B.length < .6 * r.curve.at(-1));
   $('idle').hidden = !r.idle; $('idle').textContent = r.idle > 1 ? `${r.idle} held faces carry nothing for these loads, so the material around them was left out.` : 'One held face carries nothing for these loads, so the material around it was left out.';
   $('apart').hidden = !(r.pieces > 1); $('apart').textContent = `This shape is in ${r.pieces} separate pieces. Keep more material, or hold or load faces that are closer together.`;
@@ -421,4 +436,32 @@ $('save').onclick = async e => { const k = e.target.dataset.k, m = result?.meshe
   if (window.saveFile) { $('saved').textContent = await window.saveFile(name, blob); return }
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 6e4); $('saved').textContent = `${name}, in millimetres, ${(blob.size / 1e6).toFixed(1)} MB` };
 
-$('wait').hidden = true; hire(); example(0);
+/* ---------- a link that opens the same set up ---------- */
+// Everything sits after the # of the address, which browsers never send to a server. Only letters, digits and hyphens are used.
+const HOME = location.origin + location.pathname, r5 = v => +(+v).toPrecision(5);
+const pack = o => 's-' + btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(o)))).replace(/=+$/, '').replace(/[+/]/g, c => c === '+' ? '-0' : '-1');
+const unpack = t => JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(t.slice(2).replace(/-([01])/g, (_, c) => c === '0' ? '+' : '/')), c => c.charCodeAt(0))));
+function setup() { const e = EXAMPLES[ex], key = f => e ? P.list[f].name : f, m = $('material').value, n = i => +$(i).value;
+  return { v: 1, ...(e ? { e: e.file, p: e.now } : { f: own.file, u: $('unit').value, z: P.size.toArray().map(r5), n: P.list.length }), s: [...marks.support].map(key), k: [...marks.keep].map(key),
+    c: marks.cases.map(c => c.map(l => [key(l.face), l.kind, +l.force || 0, l.dir, l.v.map(x => +x || 0), l.tilt, l.turn, l.at && l.at.map(r5), r5(l.r)])), i: cur, q: n('share'), m: m === 'own' ? ['mE', 'mnu', 'my', 'md'].map(n) : MATS[m][0], h: n('h'), r: n('r'), d: n('depth'), t: detail, o: organic, w: $('weight').checked ? 1 : 0, y: want } }
+const fin = (v, d = 0) => typeof v === 'number' && isFinite(v) ? v : d, arr = v => Array.isArray(v) ? v : [];
+// A link can come from anyone: every value is checked, and what doesn't fit is left out.
+function apply(s) { const e = EXAMPLES[ex], find = k => e ? P.list.find(F => F.name === k)?.id : Number.isInteger(k) && P.list[k] ? k : undefined, all = l => arr(l).map(find).filter(f => f !== undefined);
+  marks.support = new Set(all(s.s)); marks.keep = new Set(all(s.k));
+  marks.cases = arr(s.c).slice(0, 6).map(c => arr(c).flatMap(l => { l = arr(l); const face = find(l[0]); return face === undefined || !['force', 'pressure', 'twist'].includes(l[1]) ? [] : [load(face, { kind: l[1], force: fin(l[2]), dir: DIRS[l[3]] ? l[3] : 0, v: [0, 1, 2].map(d => fin(arr(l[4])[d])), tilt: fin(l[5], 30), turn: fin(l[6]), at: arr(l[7]).length === 3 ? l[7].map(v => fin(v)) : null, r: fin(l[8]) })] }));
+  if (!marks.cases.length) marks.cases = [[]]; cur = Math.min(marks.cases.length - 1, Math.max(0, Math.floor(fin(s.i))));
+  const i = MATS.findIndex(m => m[0] === s.m); if (Array.isArray(s.m)) ['mE', 'mnu', 'my', 'md'].forEach((k, n) => $(k).value = fin(s.m[n])); $('material').value = Array.isArray(s.m) ? 'own' : Math.max(0, i); $('custom').hidden = !Array.isArray(s.m);
+  $('share').value = fin(s.q, 30); ownShare = true; detail = [.4, 1, 2.6].includes(s.t) ? s.t : 0; if (fin(s.h) > 0) $('h').value = s.h; if (fin(s.r) > 0) $('r').value = s.r; if (fin(s.d, -1) >= 0) $('depth').value = s.d;
+  organic = s.o ? 1 : 0; $('weight').checked = !!s.w; want = [0, 1, 2].map(d => arr(s.y)[d] ? 1 : 0); props(); sync() }
+let waiting = null;
+function openLink() { if (!/^#s-/.test(location.hash)) return false; let s; try { s = unpack(location.hash.slice(1)); if (s?.v !== 1) throw 0 } catch (e) { example(0); fail('This link is incomplete or damaged, so the first example is shown.'); return true }
+  const i = EXAMPLES.findIndex(e => e.file === s.e); if (i >= 0) { const e = EXAMPLES[i], p = s.p || {}; e.now = Object.fromEntries(e.set.map(([k, , lo, hi, step, at]) => [k, typeof lo === 'object' ? (Object.hasOwn(lo, p[k]) ? p[k] : hi) : Math.min(hi, Math.max(lo, fin(p[k], at)))])); example(i); apply(s); return true }
+  example(0); waiting = { ...s, u: ['1', '10', '1000', '25.4'].includes(s.u) ? s.u : '1' }; $('wanted').hidden = false; $('wanted').textContent = `This link was made with the file ${String(s.f).slice(0, 80)}, which it doesn’t contain. Open that file here and its set up comes back.`; return true }
+function fitWaiting() { const s = waiting, same = s.n === P.list.length && P.size.toArray().every((v, d) => Math.abs(v - fin(arr(s.z)[d])) < 1e-3 * v + 1e-6); if (!same) { $('wanted').textContent = `This isn’t the same part as ${String(s.f).slice(0, 80)}, so the set up from the link was not used.`; $('wanted').hidden = false; waiting = null; return } waiting = null; $('wanted').hidden = true; apply(s) }
+addEventListener('hashchange', () => { if (busy && /^#s-/.test(location.hash)) cancel(); openLink() });
+let told = 0; const tell = t => { $('shared').textContent = t; $('shared').hidden = false; clearTimeout(told); told = setTimeout(() => $('shared').hidden = true, 9000) };
+$('link').onclick = async () => { const url = HOME + '#' + pack(setup()), what = ex < 0 ? 'It carries your marks and settings, not the file. Whoever opens it needs that file too.' : 'It opens this set up. Press Optimise there for the same result.';
+  if (navigator.share && matchMedia('(pointer: coarse)').matches) { try { await navigator.share({ title: 'topo', url }); return tell(what) } catch (e) { if (e.name === 'AbortError') return } }
+  try { await navigator.clipboard.writeText(url); tell('Link copied. ' + what) } catch (e) { tell(what); const i = document.createElement('input'); i.readOnly = true; i.value = url; i.setAttribute('aria-label', 'Link to this set up'); $('shared').append(i); clearTimeout(told); i.focus(); i.select() } };
+
+$('wait').hidden = true; hire(); if (!openLink()) example(0);

@@ -334,6 +334,7 @@ API void hang(int c, double weight, double f) {
   Level *l = L; const double *u = U[c];
   for (int e = 0; e < l->ne; e++) { double s = 0; for (int a = 0; a < 8; a++) s += u[l->en[e * 8 + a] * 3 + 2]; dc[e] += weight * 2 * f * s; }
 }
+API float *gains(void) { return dc; }
 API double step(double move, int k) {
   Level *l = L;
   for (int e = 0; e < l->ne; e++) {

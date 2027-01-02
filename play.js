@@ -110,7 +110,8 @@ function initPlay() {
     pointerNdc(e, mouse);
     wake();
   }
-  canvas.addEventListener('pointermove', setFromEvent);
+  var sidebar = document.querySelector('.sidebar');
+  canvas.addEventListener('pointermove', function(e) { entered = true; setFromEvent(e); });
   canvas.addEventListener('pointerdown', function(e) {
     setFromEvent(e);
     held = true;
@@ -123,7 +124,14 @@ function initPlay() {
   });
   canvas.addEventListener('pointerleave', function(e) {
     // A finger lifting should leave the effect where it was; a mouse leaving resets
-    if (e.pointerType === 'mouse') { mouse.x = 0; mouse.y = 0; wake(); }
+    if (e.pointerType === 'mouse' && !sidebar.contains(e.relatedTarget)) { mouse.x = 0; mouse.y = 0; wake(); }
+  });
+  // The menu lies over the drawing, so a mouse that crosses it from the drawing keeps playing
+  sidebar.addEventListener('pointermove', function(e) {
+    if (e.pointerType === 'mouse' && entered) setFromEvent(e);
+  });
+  sidebar.addEventListener('pointerleave', function(e) {
+    if (e.pointerType === 'mouse' && e.relatedTarget !== canvas && entered) { mouse.x = 0; mouse.y = 0; wake(); }
   });
   // Keyboard: arrows move the cursor, Enter acts like a click at that spot. Both
   // go through real pointer events so every toy hears them the same way.
@@ -175,10 +183,13 @@ function resize() {
   sizeW = w; sizeH = h;
   freeRectCache = null;
   renderer.setSize(w, h, false);
+  placeControls();
 }
 
 // Pointer position in normalized device coords
 var held = false;
+// Whether the mouse has been on the drawing since this toy opened
+var entered = false;
 function pointerNdc(e, out) {
   var r = canvas.getBoundingClientRect();
   var lift = e.pointerType !== 'mouse' && toys[currentToy] ? toys[currentToy].lift || 0 : 0;
@@ -210,10 +221,24 @@ function freeRect() {
   return freeRectCache;
 }
 
-// Fit a drawing into the free area: half its width, and how far it reaches above and below the centre
-function fitCam(cam, halfW, up, down) {
+// On desktop the title, the slider and the previous button line up with the free area too
+function placeControls() {
+  var style = canvas.parentElement.style, f = freeRect();
+  if (isCompact()) {
+    style.removeProperty('--play-left');
+    style.removeProperty('--play-mid');
+  } else {
+    style.setProperty('--play-left', f.x0 + 'px');
+    style.setProperty('--play-mid', (f.x0 + f.x1) / 2 + 'px');
+  }
+}
+
+// Fit a drawing into the free area: half its width, and how far it reaches above and below
+// the centre. With a base frustum it is never drawn larger than that frustum would show it.
+function fitCam(cam, halfW, up, down, baseFrustum) {
   var f = freeRect(), w = canvas.clientWidth, h = canvas.clientHeight;
   var u = Math.max(2 * halfW / (f.x1 - f.x0), (up + down) / (f.y1 - f.y0));
+  if (baseFrustum) u = Math.max(u, 2 * baseFrustum / h);
   cam.left = -(f.x0 + f.x1) / 2 * u;
   cam.right = cam.left + w * u;
   cam.top = (up - down) / 2 + (f.y0 + f.y1) / 2 * u;
@@ -230,7 +255,8 @@ function footprintCam(cam, baseFrustum, half, height) {
   if (portrait) {
     var d = half * Math.SQRT2 * Math.sin(PORTRAIT_TILT);
     fitCam(cam, half * Math.SQRT2, d + height * Math.cos(PORTRAIT_TILT), d);
-  } else setCamFrustum(cam, baseFrustum, canvas.clientWidth / canvas.clientHeight);
+  } else if (isCompact()) setCamFrustum(cam, baseFrustum, canvas.clientWidth / canvas.clientHeight);
+  else fitCam(cam, half * Math.SQRT2, half * Math.sqrt(2 / 3) + height * Math.sqrt(2 / 3), half * Math.sqrt(2 / 3), baseFrustum);
   cam.updateProjectionMatrix();
 }
 
@@ -310,6 +336,7 @@ var toyInstructions = ES ? [
 // Remove the running toy's listeners and geometry. Also called when leaving the
 // play page, so a toy's key handlers never reach the rest of the site.
 function cleanupToy() {
+  if (entered) { entered = false; mouse.x = 0; mouse.y = 0; }
   var toy = toys[currentToy];
   if (toy && toy.cleanup) { toy.cleanup(); toy.cleanup = null; }
 }
@@ -335,6 +362,7 @@ function startToy(index) {
   canvas.setAttribute('aria-label', say('Interactive drawing: ', 'Dibujo interactivo: ') + toyNames[index] + '. ' + toyInstructions[index] + say('. Arrow keys move the cursor, Enter clicks.', '. Las flechas mueven el cursor e Intro hace clic.'));
   if (sliderEl) { sliderEl.remove(); sliderEl = null; }
   toys[index]();
+  placeControls();
 }
 
 // After a mouse click on prev/next, hand focus to the drawing so keys go to the
@@ -408,7 +436,8 @@ function createBrickWall() {
     }
     if (moved) boxes.update();
 
-    setCamFrustum(cam, frustum, a2, 'fill');
+    if (isCompact()) setCamFrustum(cam, frustum, a2, 'fill');
+    else fitCam(cam, 0, 0, 0, frustum);
     cam.updateProjectionMatrix();
     resize();
     renderer.render(scene, cam);
@@ -513,7 +542,7 @@ function createSunCity() {
   }
   var halfX = gridX * (blockW + streetW) / 2, halfZ = gridZ * (blockD + streetW) / 2;
   var offX = -halfX, offZ = -halfZ;
-  if (fitted) { offX += streetW / 2; offZ += streetW / 2; }
+  offX += streetW / 2; offZ += streetW / 2;
 
   for (var bi = 0; bi < gridX; bi++) {
     for (var bj = 0; bj < gridZ; bj++) {
@@ -665,7 +694,7 @@ function createSunCity() {
     var w2 = canvas.clientWidth, h2 = canvas.clientHeight;
     var a2 = w2 / h2;
     if (fitted) fitCam(cam, halfX, halfZ, halfZ);
-    else setCamFrustum(cam, frustum, a2);
+    else fitCam(cam, halfX, halfZ, halfZ, frustum);
     cam.updateProjectionMatrix();
     resize();
     renderer.sortObjects = false;
@@ -986,19 +1015,17 @@ function createLSystem() {
     var a2 = w2 / h2;
     setCamFrustum(cam, frustum, a2);
     cam.updateProjectionMatrix();
-    if (isCompact() && bounds) {
-      // Every generation fills the free area, standing on its lower edge
+    if (bounds) {
+      // Every generation stands on the lower edge of the free area and fills it on small screens
       var f = freeRect(), u = (cam.right - cam.left) / w2;
       var k = Math.min((f.x1 - f.x0) * u / (bounds.max.x - bounds.min.x), (f.y1 - f.y0) * u / (bounds.max.y - bounds.min.y));
+      if (!isCompact()) k = Math.min(1, k);
       // In line with the title where there is room, otherwise in the middle of the free area
       var half = (bounds.max.x - bounds.min.x) * k / 2 / u;
-      var mid = w2 / 2 - half >= f.x0 && w2 / 2 + half <= f.x1 ? w2 / 2 : (f.x0 + f.x1) / 2;
+      var mid = isCompact() && w2 / 2 - half >= f.x0 && w2 / 2 + half <= f.x1 ? w2 / 2 : (f.x0 + f.x1) / 2;
       treeGroup.scale.setScalar(k);
       treeGroup.position.x = cam.left + mid * u - (bounds.min.x + bounds.max.x) / 2 * k;
       treeGroup.position.y = cam.top - f.y1 * u - bounds.min.y * k;
-    } else {
-      treeGroup.scale.setScalar(1);
-      treeGroup.position.set(0, -adaptFrustum(frustum, a2) * 0.85, 0);
     }
     resize();
     renderer.render(scene, cam);
@@ -1076,9 +1103,14 @@ function createSwarm() {
       time += 0.012;
       ax += (Math.sin(time * 1.3) * af * a2 * 0.7 - ax) * 0.03;
       ay += (Math.sin(time) * af * 0.45 - ay) * 0.03;
-    } else {
+    } else if (isCompact()) {
       ax = mouse.x * af * a2;
       ay = mouse.y * af;
+    } else {
+      // At rest the swarm gathers in the middle of the free area
+      var over = mouse.x || mouse.y;
+      ax = over ? (cam.left + cam.right) / 2 + mouse.x * af * a2 : 0;
+      ay = over ? (cam.top + cam.bottom) / 2 + mouse.y * af : 0;
     }
     attractor.position.set(ax, ay, 1);
 
@@ -1126,7 +1158,8 @@ function createSwarm() {
       trail.line.geometry.attributes.position.needsUpdate = true;
     }
 
-    setCamFrustum(cam, frustum, a2, 'fill');
+    if (isCompact()) setCamFrustum(cam, frustum, a2, 'fill');
+    else fitCam(cam, 0, 0, 0, frustum);
     cam.updateProjectionMatrix();
     resize();
     renderer.render(scene, cam);
@@ -1414,7 +1447,8 @@ function createStack() {
 
     var w2 = canvas.clientWidth, h2 = canvas.clientHeight;
     if (isPortrait()) fitCam(cam, (RANGE + SIZE) * Math.SQRT1_2, 60, 180);
-    else setCamFrustum(cam, frustum, w2 / h2, 'fill');
+    else if (isCompact()) setCamFrustum(cam, frustum, w2 / h2, 'fill');
+    else fitCam(cam, (RANGE + SIZE) * Math.SQRT1_2, 180, 180, frustum);
     cam.updateProjectionMatrix();
     resize();
     renderer.render(scene, cam);
@@ -2232,7 +2266,8 @@ function createSection() {
       setInstructions(say('sun ', 'sol ') + Math.floor(hours) + ':' + String(Math.floor((hours % 1) * 60)).padStart(2, '0') + ', ' + cutTxt + '. ' + (isCoarse() ? say('drag to change, ', 'arrastra para cambiar, ') : '') + say('click to explode, double-click for a new building', 'haz clic para separar las plantas, doble clic para otro edificio'));
     }
 
-    footprintCam(cam, frustum, GRID_EXTENT * 1.12, TOP * K + spread * K * 0.5);
+    // Extra room on desktop, so the shadow stays off the menu
+    footprintCam(cam, frustum, GRID_EXTENT * (isCompact() ? 1.12 : 1.36), TOP * K + spread * K * (isCompact() ? 0.5 : 1));
     resize();
     renderer.render(scene, cam);
   }

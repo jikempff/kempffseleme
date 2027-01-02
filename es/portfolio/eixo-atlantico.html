@@ -648,14 +648,14 @@
       transition: background 0.25s ease, transform 0.25s cubic-bezier(0.25, 0.46, 0.45, 0.94);
     }
     .play-switch-next { right: calc(env(safe-area-inset-right, 0px) + 20px); }
-    .play-switch-prev { left: calc(env(safe-area-inset-left, 0px) + 20px); }
+    .play-switch-prev { left: var(--play-left, calc(env(safe-area-inset-left, 0px) + 20px)); }
     .play-switch:hover { background: var(--soft); transform: translateY(-2px); }
     .play-switch .arrow { width: 0.87em; height: 0.9em; translate: 0 -0.058em; }
 
     .play-info {
       position: absolute;
       bottom: calc(env(safe-area-inset-bottom, 0px) + 20px);
-      left: 50%;
+      left: var(--play-mid, 50%);
       transform: translateX(-50%);
       pointer-events: none;
       text-align: center;
@@ -669,7 +669,7 @@
       position: absolute;
       z-index: 1;
       bottom: calc(env(safe-area-inset-bottom, 0px) + 72px);
-      left: 50%;
+      left: var(--play-mid, 50%);
       transform: translateX(-50%);
       width: 180px;
       accent-color: var(--fg);

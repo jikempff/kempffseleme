@@ -5,7 +5,7 @@ import { vantages, evaluate, trace, up, VANTAGE, PASS, EACH, TOP } from './dayli
 
 const $=i=>document.getElementById(i), V=(x,y,z)=>new THREE.Vector3(x,y,z);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const INK='#0a0a0a', GREY='#c4c4c4', DATA='data/', VER='?v=4', PINK='#ff00b1', CYAN='#30d6ff', ORANGE='#ff8000';
+const INK='#0a0a0a', GREY='#c4c4c4', DATA='data/', VER='?v=5', PINK='#ff00b1', CYAN='#30d6ff', ORANGE='#ff8000';
 // A is the area on screen, L its lots, B the buildings around them, cur the open lot (null on the map).
 // mode is what the map shows: the buildings standing today, or the volume zoning allows.
 let mode='today', AREAS=[], A=null, L=[], B=null, cur=null, cut=null, pick=null, metric=false, tags=[], files={};
@@ -288,7 +288,7 @@ function panel(){
     if(d.why)h+=list(d.why.map(say));
     if(d.s<2)h+=`<div class="big"><div><b>${len(d.cap)}</b>${d.slim?'height where the floors get too small':`height when the ${d.full?'envelope':'floor area'} runs out`}</div><div><b>${area(d.allow)}</b>allowed floor area, FAR ${(d.allow/d.area).toFixed(1)}</div></div>
 ${d.vs?.length?'<div id="daybox"></div>':''}
-<h2>floor area</h2>${bars([['Allowed by the coded rules',d.allow,area(d.allow),'allow'],[`Built today${d.year?` (${d.year})`:''}`,d.built,area(d.built||0),'today']])}<p class="quiet">${d.built?(over>0?`Today’s building has ${area(over)} more than the coded rules allow.`:`${area(-over)} of the allowance is unused.`)+' The city records gross area, and zoning counts less than gross.':'The city records no floor area here today.'}</p>
+<h2>floor area</h2>${bars([['Allowed by the coded rules',d.allow,area(d.allow),'allow'],[`Built today${d.year?` (${d.year})`:''}`,d.built,area(d.built||0),'today']])}<p class="quiet">${d.built?(over>0?`Today’s building has ${area(over)} more than the coded rules allow.`:`${area(-over)} of the allowance is unused.`)+' '+esc(A.builtnote||'The city records gross area, and zoning counts less than gross.'):A.builtnote?'There is no data on the floor area here today.':'The city records no floor area here today.'}</p>
 <h2>height</h2>${bars([[WHY(d),d.cap,len(d.cap),'allow'],['Roof today',roof,len(roof),'today'],['Legal envelope closes',d.top,len(d.top||0),'legal']])}${law(d)}`;
     else if(d.built)h+=`<p>${area(d.built)} stand here today${d.year?`, from ${d.year}`:''}${roof?`, with the roof at ${len(roof)}`:''}.</p>`;
     h+=`<p class="quiet">${zoning(d)?zoning(d)+', ':''}${d.area?`lot of ${area(d.area)}, `:''}${esc(A.idname)} ${esc(d.id)}.</p>`;
@@ -297,7 +297,7 @@ ${d.vs?.length?'<div id="daybox"></div>':''}
     const sum=L.filter(d=>d.s<2&&shown(d)),al=sum.reduce((a,d)=>a+d.allow,0),bu=sum.reduce((a,d)=>a+(d.built||0),0);
     $('all').innerHTML=(sum.length?`<h2>${num(sum.length)} lots together</h2>`+bars([['Allowed',al,big(al),'allow'],['Built today',bu,big(bu),'today']])+`<p class="quiet">Together ${num(sum.filter(d=>(d.built||0)>d.allow).length)} of these lots already hold more than the coded rules allow. Older rules, merged lots and bonuses can explain that.</p>`:'')
       +(A.picks?.length?`<h2>start with</h2><div class="picks">${A.picks.map(i=>L.find(d=>d.id===i)).filter(Boolean).map(d=>`<button type="button" data-i="${d.id}">${esc(d.name)}</button>`).join('')}</div>`:'')}
-  const ft=len(storey());
+  const ft=metric&&conv(storey(),1)%1>.04?conv(storey(),1).toFixed(1)+' m':len(storey());
   $('care').innerHTML=`<h2>read with care</h2>${list([...(d?(d.info||[]).map(say):[]),
     ...(d||mode==='today'?[]:['These are not buildings. They are the volume the coded rules allow on each lot by itself.','The map joins small steps so that it stays light. Open a lot for the exact shape.']),
     `Every floor is taken as ${ft} high, filled to the envelope from the ground up. The last floor is drawn whole, even when the allowance covers only part of it.`,'No bonuses, air rights, landmark limits or lot mergers are included.',A.models?'The ground is drawn flat. Today’s buildings are the city’s official 3D model, surveyed in 2014. Newer buildings, and a few it lacks, are drawn as plain blocks up to the main roof.':'The ground is drawn flat, and today’s buildings are plain extrusions to the main roof height.'])}<p class="quiet">${esc(A.source)}</p>`;
@@ -400,10 +400,10 @@ async function go(id,push){
   el.setAttribute('aria-label',cur?`3D model of ${cur.name}. Drag or use the arrow keys to turn it, plus and minus to zoom.`:`3D map of ${num(L.length)} lots in ${A.name}. Use the search box to open one with the keyboard.`);
   $('hint').hidden=!!cur;
   document.title=`${cur?cur.name+', ':''}${A.name.toLowerCase()} envelopes – kempff/seleme`;
-  cut=1e4;panel();if(cur?.sl)range(true);build();look('Axo');if(push&&cur)$('back').focus({preventScroll:true})}
+  cut=1e4;panel();if(cur?.sl)range(true);build();look('Axo');if(push){document.querySelector('aside').scrollTop=0;if(cur)$('back').focus({preventScroll:true});scrollTo(0,0)}}
 async function open(id,lot){
   A=AREAS.find(a=>a.id===id)||AREAS[0];B=null;cur=null;metric=A.unit==='m';$('l-m').checked=false;$('unit').textContent=A.unit==='m'?'Feet instead of metres':'Metres instead of feet';
-  $('area').value=A.id;$('name').textContent=A.name.toLowerCase()+' envelopes';
+  $('area').value=A.id;$('q').placeholder=$('q').ariaLabel=A.find||'Find an address';$('hunting').hidden=!A.models;$('name').textContent=A.name.toLowerCase()+' envelopes';
   L=await file(A.id,'lots');
   if(!L.ready){for(const d of L){d.lot=polys(d.lot);d.v=d.v?.map(s=>[s[0],s[1],polys(s[2])]);d.tall=d.v?.length?d.v[d.v.length-1][1]:0;d.full=d.info?.some(i=>i[0]==='envelope');d.slim=d.info?.some(i=>i[0]==='slim');d.key=' '+plain(d.name)+' '+d.id}L.ready=true}
   A.counts.forEach((n,i)=>{$('n'+i).textContent=num(n);$('g'+i).className='sign '+SIGN[i];$('g'+i).style.setProperty('--rule',[PINK,CYAN,INK][i])});
